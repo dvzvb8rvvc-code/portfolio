@@ -76,14 +76,19 @@ function Row({ r, i }) {
   const ref = useRef(null)
   const flip = i % 2 === 1
   const cap = t(r.cap)
+  const copy = useRef(null)
+  // two phrases: the crop wipes open (+ inset); the copy column has its own (on desktop both fire together,
+  // on mobile the copy sits a screen lower and plays when it actually arrives)
   useChapter(ref, (tl, $) => {
     PH.wipe(tl, $('wipe'), 0, { dir: flip ? 'left' : 'right', dur: DUR.l })
+    PH.rise(tl, $('inset'), 900, { y: 30, dur: DUR.m })
+  }, { deps: [lang] })
+  useChapter(copy, (tl, $) => {
     PH.mask(tl, $('title-char'), 260, { each: 16 })
     PH.rise(tl, $('num'), 300, { y: 24 })
     PH.line(tl, $('rule'), 400)
     PH.fade(tl, $('tag'), 600)
     PH.rise(tl, $('body'), 700)
-    PH.rise(tl, $('inset'), 900, { y: 30, dur: DUR.m })
     PH.rise(tl, $('ctx'), 1000)
     const box = $('box')
     if (box.length) {
@@ -92,8 +97,8 @@ function Row({ r, i }) {
     }
   }, { deps: [lang] })
   return (
-    <article ref={ref} className="grid items-center gap-8 md:gap-10 lg:grid-cols-12">
-      <div className={`relative lg:col-span-6 ${flip ? 'lg:order-2 lg:col-start-7' : ''}`}>
+    <article className="grid items-center gap-8 md:gap-10 lg:grid-cols-12">
+      <div ref={ref} className={`relative lg:col-span-6 ${flip ? 'lg:order-2 lg:col-start-7' : ''}`}>
         <Crop r={r} alt={`${t(r.cap)} — ${t({ en: 'detail', it: 'dettaglio' })}`} />
         {r.inset && (
           <div data-ch="inset"
@@ -102,7 +107,7 @@ function Row({ r, i }) {
           </div>
         )}
       </div>
-      <div className={`lg:col-span-5 ${flip ? 'lg:order-1 lg:col-start-1' : 'lg:col-start-8'}`}>
+      <div ref={copy} className={`lg:col-span-5 ${flip ? 'lg:order-1 lg:col-start-1' : 'lg:col-start-8'}`}>
         <div className="flex items-center gap-4">
           <span data-ch="num" className={`${D} text-[64px] font-[400] leading-none text-transparent [-webkit-text-stroke:1px_#a8843f] md:text-[96px]`}>0{i + 1}</span>
           <span data-ch="rule" className="h-px flex-1 origin-left bg-[#a8843f]/60" />

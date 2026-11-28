@@ -192,30 +192,34 @@ function Club() {
 
 export default function Founder() {
   const { t, lang } = useLang()
-  const intro = useRef(null)
+  const intro = useRef(null), pic = useRef(null)
   // ONE phrase: shutter lifts off the portrait (de-zoom under it) → name chars → kicker → role/body →
   // timeline rule draws → dots + years count up in order → caption + b/w inset arrive last
-  useChapter(intro, (tl, $) => {
+  // (portrait and copy are separate roots: side by side on desktop they fire together; stacked on mobile
+  // the copy plays when it arrives instead of off-screen)
+  useChapter(pic, (tl, $) => {
     const sh = $('shutter'), por = $('por')
     if (sh.length) { utils.set(sh, { scaleY: 1 }); tl.add(sh, { scaleY: [1, 0], duration: DUR.m + 100, ease: CE.inOut }, 0) }
     if (por.length) { utils.set(por, { scale: 1.18 }); tl.add(por, { scale: [1.18, 1.04], duration: DUR.l + 200, ease: CE.out }, 0) }
-    PH.mask(tl, $('title-char'), 300, { each: 30 })
-    PH.rise(tl, $('kicker'), 380, { y: 0 })
-    PH.rise(tl, $('lede'), 620, { each: 90 })
-    PH.line(tl, $('tl-rule'), 760, { dur: DUR.l })
-    PH.rise(tl, $('tl-item'), 820, { each: 110 })
-    PH.count(tl, $('year'), 860, { each: 110, dur: DUR.m })
-    PH.rise(tl, $('meta'), 1100, { each: 90 })
     PH.fade(tl, $('por-cap'), 900)
     PH.rise(tl, $('por-inset'), 1000, { y: 30, dur: DUR.m })
+  }, { deps: [lang] })
+  useChapter(intro, (tl, $) => {
+    PH.mask(tl, $('title-char'), 0, { each: 30 })
+    PH.rise(tl, $('kicker'), 80, { y: 0 })
+    PH.rise(tl, $('lede'), 320, { each: 90 })
+    PH.line(tl, $('tl-rule'), 460, { dur: DUR.l })
+    PH.rise(tl, $('tl-item'), 520, { each: 110 })
+    PH.count(tl, $('year'), 560, { each: 110, dur: DUR.m })
+    PH.rise(tl, $('meta'), 800, { each: 90 })
   }, { deps: [lang] })
   return (
     <section id="founder" className={`relative isolate overflow-x-clip bg-[#0b0a08] pb-20 text-[#efe8dc] md:pb-28 ${T.sans}`}>
       <CineStyle />
       <ChapterFlood tint="62,38,20" at="30% 40%" strength={0.85} />
-      <div ref={intro} className="mx-auto grid max-w-[1440px] items-center gap-14 px-5 py-20 md:px-10 md:py-28 lg:grid-cols-12 lg:gap-10">
-        <div className="lg:col-span-5"><Portrait /></div>
-        <div className="lg:col-span-6 lg:col-start-7">
+      <div className="mx-auto grid max-w-[1440px] items-center gap-14 px-5 py-20 md:px-10 md:py-28 lg:grid-cols-12 lg:gap-10">
+        <div ref={pic} className="lg:col-span-5"><Portrait /></div>
+        <div ref={intro} className="lg:col-span-6 lg:col-start-7">
           <div data-ch="kicker"><Eyebrow className="text-[#c3a15e]">{t({ en: 'Founder', it: 'Fondatore' })}</Eyebrow></div>
           <Display className="mt-5 text-[21vw] md:text-[9.4vw] 2xl:text-[140px]" lines={[['YEHIEL'], [{ i: 'Tsubery' }]]} />
           <div data-ch="lede" className="mt-4 text-[12px] font-semibold uppercase tracking-[.22em] text-[#efe8dc]/60">{t(PERSON.role)}</div>

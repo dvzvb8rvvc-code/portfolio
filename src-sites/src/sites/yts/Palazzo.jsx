@@ -123,10 +123,9 @@ const byN = els => els.slice().sort((a, b) => +a.dataset.n - +b.dataset.n)
 
 export default function Palazzo() {
   const { t, lang } = useLang()
-  const lead = useRef(null), homes = useRef(null), arch = useRef(null)
+  const lead = useRef(null), homes = useRef(null), table = useRef(null), arch = useRef(null)
   useChapter(lead, (tl, $) => {
     PH.rise(tl, $('lead'), 0, { y: 24, dur: DUR.m })
-    PH.line(tl, $('credit-rule'), 250)
     PH.rise(tl, $('credit'), 320)
   }, { deps: [lang] })
   // the residences phrase: kicker → title chars → extras → rows (reading order) → bars + m² in apartment
@@ -136,9 +135,11 @@ export default function Palazzo() {
     PH.mask(tl, $('title-char'), 100, { each: 20 })
     PH.rise(tl, $('label'), 420)
     PH.rise(tl, $('chip'), 480, { each: 40, y: 10, dur: DUR.xs })
-    PH.rise(tl, $('row'), 300, { each: 70 })
-    PH.line(tl, byN($('bar')), 700, { each: 160, dur: DUR.m })
-    PH.count(tl, byN($('m2-n')), 700, { each: 160, dur: DUR.m })
+  }, { deps: [lang] })
+  useChapter(table, (tl, $) => {
+    PH.rise(tl, $('row'), 0, { each: 70 })
+    PH.line(tl, byN($('bar')), 400, { each: 160, dur: DUR.m })
+    PH.count(tl, byN($('m2-n')), 400, { each: 160, dur: DUR.m })
     PH.rise(tl, $('total-l'), '<<+=700')
     PH.count(tl, $('total'), '<<', { dur: DUR.l })
   }, { deps: [lang] })
@@ -156,8 +157,8 @@ export default function Palazzo() {
           <p data-ch="credit" className="max-w-[36ch] border-l border-[#c3a15e]/50 pl-4 text-[13.5px] leading-relaxed text-[#efe8dc]/65 lg:col-span-4">{t(PALAZZO.credit)}</p>
         </div>
         <div className="mt-14 md:mt-20"><Rooms /></div>
-        <div ref={homes} id="palazzo-homes" className="mt-16 grid scroll-mt-24 gap-12 md:mt-24 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-4">
+        <div id="palazzo-homes" className="mt-16 grid scroll-mt-24 gap-12 md:mt-24 lg:grid-cols-12 lg:gap-12">
+          <div ref={homes} className="lg:col-span-4">
             <div data-ch="kicker"><Eyebrow tone="text-[#c3a15e]">{t({ en: 'The residences', it: 'Le residenze' })}</Eyebrow></div>
             <Display cTone="text-[#f0d79e]" className="mt-5 text-[clamp(48px,13vw,64px)] md:text-[clamp(60px,5.4vw,92px)]"
               lines={t({ en: [['SIX HOMES'], [{ c: 'in' }, 'ONE PALAZZO']], it: [['SEI CASE'], [{ c: 'in' }, 'UN PALAZZO']] })} />
@@ -170,7 +171,7 @@ export default function Palazzo() {
               </ul>
             </div>
           </div>
-          <div className="lg:col-span-8"><Table /></div>
+          <div ref={table} className="lg:col-span-8"><Table /></div>
         </div>
         <div ref={arch} className="relative mt-16 flex flex-col gap-6 rounded-[14px] border border-[#efe8dc]/12 bg-[#0b0a08]/25 p-6 md:mt-20 md:flex-row md:items-center md:justify-between md:p-9">
           <div className="flex items-start gap-5">

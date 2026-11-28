@@ -126,7 +126,7 @@ function FilmCard() {
 
 export default function Como() {
   const { t, lang } = useLang()
-  const facts = useRef(null), film = useRef(null)
+  const facts = useRef(null), film = useRef(null), list = useRef(null)
   // phrase 1: lead → note → hairlines → numbers count in reading order → fact labels
   useChapter(facts, (tl, $) => {
     PH.rise(tl, $('lead'), 0, { y: 24, dur: DUR.m })
@@ -134,11 +134,14 @@ export default function Como() {
     PH.rise(tl, $('fact'), 360, { each: 90 })
     PH.count(tl, $('count'), 460, { each: 110 })
   }, { deps: [lang] })
-  // phrase 2: film card wipes open → caption → list label → items → model copy → CTA
+  // phrase 2: film card wipes open → caption; phrase 3: list label → items → model copy → CTA
   useChapter(film, (tl, $) => {
     PH.wipe(tl, $('film'), 0)
     PH.fade(tl, $('filmcap'), 700)
-    PH.rise(tl, $('label'), 260)
+  }, { deps: [lang] })
+  // the list column: own phrase (beside the film on desktop, below it on mobile)
+  useChapter(list, (tl, $) => {
+    PH.rise(tl, $('label'), 160)
     PH.rise(tl, $('item'), 360)
     PH.rise(tl, $('copy2'), 700)
     PH.rise(tl, $('cta2'), 900)
@@ -156,9 +159,9 @@ export default function Como() {
           </div>
           <div className="mt-10 md:mt-14"><Facts /></div>
         </div>
-        <div ref={film} className="mt-14 grid gap-12 md:mt-20 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-7"><FilmCard /></div>
-          <div className="flex flex-col justify-between gap-10 lg:col-span-5">
+        <div className="mt-14 grid gap-12 md:mt-20 lg:grid-cols-12 lg:gap-12">
+          <div ref={film} className="lg:col-span-7"><FilmCard /></div>
+          <div ref={list} className="flex flex-col justify-between gap-10 lg:col-span-5">
             <Every />
             <div>
               <div data-ch="copy2">

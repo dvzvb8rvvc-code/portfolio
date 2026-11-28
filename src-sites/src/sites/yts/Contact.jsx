@@ -175,7 +175,7 @@ function Backdrop() {
 
 export default function Contact() {
   const { t, lang } = useLang()
-  const col = useRef(null), lift = useRef(null)
+  const col = useRef(null), lift = useRef(null), card = useRef(null)
   // ONE phrase: kicker → headline chars → body → studio facts → map → site link → the form card rises in
   useChapter(col, (tl, $) => {
     PH.rise(tl, $('kicker'), 0, { y: 0 })
@@ -185,8 +185,9 @@ export default function Contact() {
     PH.rise(tl, $('fact'), 660, { each: 90 })
     PH.wipe(tl, $('map'), 760, { dir: 'down', dur: DUR.m })
     PH.rise(tl, $('link'), 900)
-    PH.rise(tl, $('card'), 420, { y: 40, dur: DUR.m + 200 })
   }, { deps: [lang] })
+  // the form card: its own phrase (beside the copy on desktop → fires with it; below it on mobile)
+  useChapter(card, (tl, $) => { PH.rise(tl, $('card'), 200, { y: 40, dur: DUR.m + 200 }) }, { deps: [lang] })
   return (
     <section id="contact" className={`relative isolate bg-[#080706] text-[#efe8dc] ${T.sans}`}>
       <CineStyle />
@@ -196,8 +197,8 @@ export default function Contact() {
         <ChapterFlood tint="16,40,54" glow="217,191,134" at="70% 55%" strength={0.7} layer="" className="mix-blend-screen" />
         {/* the founder chapter melts into the lake at dusk — no edge */}
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-[#0b0a08] to-[#0b0a08]/0 md:h-64" />
-        <div ref={col} className="relative mx-auto grid max-w-[1440px] gap-10 px-5 py-20 md:px-10 md:py-24 lg:grid-cols-12 lg:gap-10">
-          <div className="flex flex-col lg:col-span-5">
+        <div className="relative mx-auto grid max-w-[1440px] gap-10 px-5 py-20 md:px-10 md:py-24 lg:grid-cols-12 lg:gap-10">
+          <div ref={col} className="flex flex-col lg:col-span-5">
             <div data-ch="kicker" className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[.28em] text-[#efe8dc]/60"><span className="h-px w-8 bg-[#c3a15e]" />{t({ en: 'Private inquiry', it: 'Richiesta privata' })}</div>
             <Display className="mt-5 text-[17vw] lg:text-[7.4vw] 2xl:text-[112px]"
               lines={[[t({ en: 'A private', it: 'Una conversazione' })], [{ i: t({ en: 'conversation.', it: 'privata.' }) }]]} />
@@ -224,7 +225,7 @@ export default function Contact() {
               <span className="transition-transform duration-500 group-hover:translate-x-1">↗</span>
             </a>
           </div>
-          <div className="lg:col-span-6 lg:col-start-7 lg:self-center">
+          <div ref={card} className="lg:col-span-6 lg:col-start-7 lg:self-center">
             <div data-ch="card"
               className="relative overflow-hidden rounded-[6px] bg-[#0b0a08]/55 p-6 shadow-[0_50px_120px_-40px_rgba(0,0,0,.7)] ring-1 ring-[rgba(239,232,220,.12)] backdrop-blur-xl backdrop-saturate-150 md:p-9">
               <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[6px] bg-[linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,0)_40%,rgba(195,161,94,.06)_100%)]" />
