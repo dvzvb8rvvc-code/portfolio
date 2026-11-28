@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-mo
 import { useLang } from './i18n'
 import { T, COMO, PALAZZO, SARDEGNA, img } from './data'
 import { D, S, E, Display, Eyebrow, CineStyle, ask } from './cine'
+import { useChapter, PH, DUR, EASE, STAGGER, stagger, utils } from './choreo'
 
 /* PROJECTS (V8) — Delta's colourful product carousel, translated: a draggable, scroll-snapping row of
    project tiles on rich colour grounds. Each tile = his render on a lifted card + big condensed name.
@@ -23,12 +24,11 @@ const TILES = [
 function Coast() {
   return (
     <svg viewBox="0 0 400 300" className="h-full w-full" fill="none" stroke="#efe8dc" strokeWidth="1.1" strokeLinecap="round">
-      <motion.path d="M0 190 C60 170 90 205 140 188 S230 150 280 172 S360 196 400 176" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 2.4, ease: E }} />
+      <path data-ch="coast" d="M0 190 C60 170 90 205 140 188 S230 150 280 172 S360 196 400 176" />
       {[0, 1, 2, 3].map(i => (
-        <motion.path key={i} d={`M${20 + i * 18} ${222 + i * 16} C${110 + i * 10} ${212 + i * 16} ${200} ${236 + i * 16} ${380 - i * 14} ${218 + i * 16}`} strokeOpacity={0.5 - i * 0.1}
-          initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 2, ease: E, delay: 0.3 + i * 0.15 }} />
+        <path data-ch="coast" key={i} d={`M${20 + i * 18} ${222 + i * 16} C${110 + i * 10} ${212 + i * 16} ${200} ${236 + i * 16} ${380 - i * 14} ${218 + i * 16}`} strokeOpacity={0.5 - i * 0.1} />
       ))}
-      <motion.circle cx="300" cy="86" r="26" strokeOpacity=".7" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.8, ease: E, delay: 0.6 }} />
+      <circle data-ch="coast" cx="300" cy="86" r="26" strokeOpacity=".7" />
       <path d="M170 186 v-38 h46 v26 M216 160 h30 v20" strokeOpacity=".55" strokeDasharray="3 5" />
     </svg>
   )
@@ -150,7 +150,7 @@ function useDrag(ref, dragged) {
 function Bar({ prog }) {
   const x = useTransform(prog, v => `${v * 100}%`)
   return (
-    <div className="relative h-px flex-1 bg-[rgba(239,232,220,.14)]">
+    <div data-ch="bar" className="relative h-px flex-1 bg-[rgba(239,232,220,.14)]">
       <motion.span style={{ left: x }} className="absolute -top-[3px] block h-[7px] w-[7px] -translate-x-1/2 rounded-full bg-[#c3a15e]" />
       <motion.span style={{ width: x }} className="absolute left-0 top-0 block h-px bg-[#c3a15e]/70" />
     </div>
@@ -158,7 +158,7 @@ function Bar({ prog }) {
 }
 
 export default function Projects() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const row = useRef(null), dragged = useRef(false)
   const [active, setActive] = useState(0)
   const [open, setOpen] = useState(null)
@@ -180,30 +180,45 @@ export default function Projects() {
   }, [])
   const nudge = d => { const el = row.current; const n = el.querySelector('[data-tile]'); el.scrollBy({ left: d * (n ? n.offsetWidth + 16 : el.clientWidth * .8), behavior: 'smooth' }) }
   const cur = TILES[active]
+  const sec = useRef(null)
+  // ONE entrance phrase: headline chars → kicker → body → tiles slide in (staggered) → coast line draws → pager
+  useChapter(sec, (tl, $) => {
+    PH.mask(tl, $('title-char'), 0, { each: 18 })
+    PH.rise(tl, $('kicker'), 200)
+    PH.rise(tl, $('body'), 380)
+    const tiles = $('tile')
+    if (tiles.length) {
+      utils.set(tiles, { opacity: 0, x: 80 })
+      tl.add(tiles, { opacity: [0, 1], x: [80, 0], duration: DUR.m, ease: EASE.out, delay: stagger(STAGGER * 1.5) }, 520)
+    }
+    PH.draw(tl, $('coast'), 900, { each: 120, dur: DUR.l })
+    PH.line(tl, $('bar'), 900)
+    PH.rise(tl, $('cta'), 1000)
+  }, { deps: [lang] })
   return (
-    <section id="projects" className={`relative isolate overflow-x-clip bg-[#0b0a08] py-20 text-[#efe8dc] md:py-28 ${T.sans}`} aria-label={t({ en: 'Projects', it: 'Progetti' })}>
+    <section ref={sec} id="projects" className={`relative isolate overflow-x-clip bg-[#0b0a08] py-20 text-[#efe8dc] md:py-28 ${T.sans}`} aria-label={t({ en: 'Projects', it: 'Progetti' })}>
       <CineStyle />
       {/* the active tile's colour bleeds into the page, like Delta's carousel */}
       <motion.div aria-hidden className="pointer-events-none absolute inset-0 -z-10" animate={{ background: `radial-gradient(60% 46% at 50% 62%, ${cur.bg}66, transparent 72%)` }} transition={{ duration: 1.2, ease: E }} />
       <div className="mx-auto max-w-[1440px] px-5 text-center md:px-10">
-        <Eyebrow center>{t({ en: 'Projects', it: 'Progetti' })}</Eyebrow>
+        <div data-ch="kicker"><Eyebrow center>{t({ en: 'Projects', it: 'Progetti' })}</Eyebrow></div>
         <Display center className="mt-5 text-[clamp(46px,13.5vw,64px)] md:text-[clamp(72px,8.4vw,136px)]"
           lines={t({ en: [['FROM THE HILLSIDE'], [{ c: 'to' }, 'THE PALAZZO']], it: [['DALLA COLLINA'], [{ c: 'al' }, 'PALAZZO']] })} />
-        <p className="mx-auto mt-5 max-w-[46ch] text-[15px] leading-relaxed text-[#efe8dc]/65 md:text-[16px]">{t({ en: 'Residences in Italy developed by YTS Group, and a few of the studio’s own designs. Drag the row — open any project.', it: 'Le residenze in Italia sviluppate da YTS Group e alcuni progetti dello studio. Trascina la fila — apri un progetto.' })}</p>
+        <p data-ch="body" className="mx-auto mt-5 max-w-[46ch] text-[15px] leading-relaxed text-[#efe8dc]/65 md:text-[16px]">{t({ en: 'Residences in Italy developed by YTS Group, and a few of the studio’s own designs. Drag the row — open any project.', it: 'Le residenze in Italia sviluppate da YTS Group e alcuni progetti dello studio. Trascina la fila — apri un progetto.' })}</p>
       </div>
       <div ref={row} onDragStart={e => e.preventDefault()}
         className="mt-10 flex cursor-grab snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-px-5 px-5 pb-4 pt-3 [scrollbar-width:none] md:mt-14 md:scroll-px-10 md:px-10 [&::-webkit-scrollbar]:hidden">
         {TILES.map((tl, i) => (
-          <motion.div key={tl.k} className="shrink-0 snap-start" initial={{ opacity: 0, x: 60 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, margin: '-5%' }} transition={{ duration: 1, ease: E, delay: i * .07 }}>
+          <div key={tl.k} data-ch="tile" className="shrink-0 snap-start">
             <Tile tl={tl} i={i} onOpen={setOpen} dragged={dragged} />
-          </motion.div>
+          </div>
         ))}
         <span aria-hidden className="w-1 shrink-0 md:w-6" />
       </div>
       <div className="mx-auto mt-6 flex max-w-[1440px] items-center gap-5 px-5 md:px-10">
-        <span className="text-[11px] font-semibold tabular-nums tracking-[.2em] text-[#efe8dc]/60">0{active + 1} / 0{TILES.length}</span>
+        <span data-ch="cta" className="text-[11px] font-semibold tabular-nums tracking-[.2em] text-[#efe8dc]/60">0{active + 1} / 0{TILES.length}</span>
         <Bar prog={prog} />
-        <div className="flex gap-2">
+        <div data-ch="cta" className="flex gap-2">
           {[-1, 1].map(d => (
             <button key={d} onClick={() => nudge(d)} aria-label={d < 0 ? t({ en: 'Previous', it: 'Precedente' }) : t({ en: 'Next', it: 'Successivo' })}
               className="grid h-11 w-11 place-items-center rounded-full border border-[rgba(239,232,220,.2)] transition-colors hover:border-[#c3a15e] hover:bg-[#c3a15e] hover:text-[#0b0a08]">

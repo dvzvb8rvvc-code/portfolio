@@ -76,6 +76,16 @@ function Idle({ setVisible }) {
 
 export function Stage({ lite }) {
   const [visible, setVisible] = useState(true)
+  // don't create the WebGL context / compile shaders during the hero intro (it stalls the main thread)
+  const [go, setGo] = useState(() => typeof window !== 'undefined' && !!window.__ytsIntro)
+  useEffect(() => {
+    if (go) return
+    const on = () => setGo(true)
+    window.addEventListener('yts:intro', on, { once: true })
+    const t = setTimeout(on, 7000)
+    return () => { window.removeEventListener('yts:intro', on); clearTimeout(t) }
+  }, [go])
+  if (!go) return null
   if (lite || (typeof location !== 'undefined' && /[?&]nogl\b/.test(location.search))) return null
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500" style={{ opacity: visible ? 1 : 0 }}>

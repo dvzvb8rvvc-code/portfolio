@@ -5,6 +5,7 @@ import { useLang } from './i18n'
 import { useStage, stage } from './engine'
 import { T, COMO, PALAZZO, img } from './data'
 import { D, CineStyle } from './cine'
+import { useChapter, SplitMask, PH } from './choreo'
 
 /* MODELS (V6) — "Four projects, in the round". DOM only; the maquettes live in sceneModels.jsx.
    CIAO-style product film: lit plinth carousel → a maquette flies forward, turns 3/4 → the stage floods
@@ -79,22 +80,25 @@ const PROJECTS = [
 export const MODEL_KEYS = PROJECTS.map(p => p.key)
 
 /* ───────────── pieces (top-level components only) ───────────── */
+/* intro phrase (choreo): kicker → headline chars → lead. The wrapper's scroll fade-out stays scrubbed by the
+   film timeline (framer, tied to the 3D) — the chapter only animates the children, never the same property. */
 function Intro({ c }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const ref = useRef(null)
   const o = useTransform(c, [-1, -.35, -.05], [1, 1, 0])
   const y = useTransform(c, [-1, -.05], [0, -70])
+  useChapter(ref, (tl, $) => {
+    PH.rise(tl, $('kicker'), 0, { y: 0 })
+    PH.mask(tl, $('title-char'), 100, { each: 22 })
+    PH.rise(tl, $('lead'), 560)
+  }, { deps: [lang] })
   return (
     <motion.div style={{ opacity: o, y }} className="pointer-events-none absolute inset-x-0 top-[100px] z-20 md:top-[112px]">
-      <div className="mx-auto max-w-[1440px] px-5 md:px-10">
-        <motion.p initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: .9, ease: E }} className={`${T.sans} flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[.26em] text-[#efe8dc]/70`}><span className="h-px w-8 bg-[#c3a15e]" />{t(S.eyebrow)}</motion.p>
-        <motion.h2 initial="h" whileInView="s" viewport={{ once: true }} className={`${D} yts-d mt-3 text-[clamp(48px,14vw,62px)] text-[#efe8dc] md:mt-5 md:text-[clamp(72px,7.6vw,128px)]`}>
-          {[S.h1, S.h2].map((l, i) => (
-            <span key={i} className="block overflow-hidden pb-[.07em]">
-              <motion.span variants={{ h: { x: '-104%' }, s: { x: 0, transition: { duration: 1.25, ease: E, delay: .08 + i * .12 } } }} className={`block ${i ? `${T.serif} normal-case italic font-normal tracking-[-.01em] text-[#d9bd84]` : ''}`}>{t(l)}</motion.span>
-            </span>
-          ))}
-        </motion.h2>
-        <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} transition={{ duration: 1, delay: .5 }} className={`${T.sans} mt-4 max-w-[34ch] text-[15px] leading-[1.5] text-[#efe8dc]/62 md:mt-6 md:text-[16px]`}>{t(S.lead)}</motion.p>
+      <div ref={ref} className="mx-auto max-w-[1440px] px-5 md:px-10">
+        <p data-ch="kicker" className={`${T.sans} flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[.26em] text-[#efe8dc]/70`}><span className="h-px w-8 bg-[#c3a15e]" />{t(S.eyebrow)}</p>
+        <SplitMask as="h2" className={`${D} yts-d mt-3 text-[clamp(48px,14vw,62px)] text-[#efe8dc] md:mt-5 md:text-[clamp(72px,7.6vw,128px)]`}
+          lines={[t(S.h1), <span className={`${T.serif} normal-case italic font-normal tracking-[-.01em] text-[#d9bd84]`}>{t(S.h2)}</span>]} />
+        <p data-ch="lead" className={`${T.sans} mt-4 max-w-[34ch] text-[15px] leading-[1.5] text-[#efe8dc]/62 md:mt-6 md:text-[16px]`}>{t(S.lead)}</p>
       </div>
     </motion.div>
   )

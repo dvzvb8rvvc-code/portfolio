@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence, useScroll, useTransform, useSpring, useReducedMotion, useMotionValue, useMotionValueEvent } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { useIsMobile } from '../../lib/kit'
 import { useLang } from './i18n'
 import { T, SERVICES } from './data'
-import { SOFT, MaskLine } from './motion'
+import { useChapter, useScrub, SplitMask, PH, stagger, utils, svg } from './choreo'
 import { DISPLAY, Clip } from './Hero'
 import { W as SW, H as SH, PATHS } from './journeySketch'
 
@@ -58,110 +58,131 @@ function useBox(ref) {
   return b
 }
 
-const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
-const DRAW = [0.03, 0.44], ROUTE = [0.5, 0.93]
-const thOf = (at, mob) => ROUTE[0] + (mob ? at[1] / 1000 : at[0] / 1000) * (ROUTE[1] - ROUTE[0])
+/* Scroll map of the pinned chapter (0…1000 = section top at viewport top → section bottom at viewport bottom).
+   ONE anime timeline scrubbed by scroll (onScroll sync): sketch strokes draw (svg.createDrawable), the
+   sketch recedes, the gold route draws, and every stage node pops exactly when the line's head reaches it
+   (node times are computed from the real path length up to that node, not from x). */
+const DRAW = [30, 440], ROUTE = [500, 930]
 
-function Stroke({ d, i, n, p }) {
-  const a = DRAW[0] + (i / n) * (DRAW[1] - DRAW[0] - 0.07)
-  const k = useTransform(p, v => ss(a, a + 0.07, v))
-  const o = useTransform(k, v => (v > 0.003 ? 1 : 0))
-  return <motion.path d={d} style={{ pathLength: k, opacity: o }} />
-}
-
-function Node({ i, at, p, mob, active }) {
+function Node({ i, at, mob, active }) {
   const { t } = useLang()
-  const th = thOf(at, mob)
-  const k = useTransform(p, v => ss(th - 0.03, th + 0.02, v))
-  const sc = useTransform(k, [0, 1], [0.6, 1])
-  // framer owns `transform` here (scale) → centre with x/y, not Tailwind translate classes
   const x = mob ? at[0] / 3 : at[0] / 10, y = mob ? at[1] / 10 : at[1] / 3
   return (
-    <motion.div style={{ left: `${x}%`, top: `${y}%`, opacity: k, scale: sc, x: '-50%', y: '-50%' }} className="absolute">
-      <div className={`relative grid h-[54px] w-[54px] place-items-center rounded-full border transition-colors duration-700 md:h-[92px] md:w-[92px] ${active ? 'border-[#c3a15e] bg-[#c3a15e]/15' : 'border-[#efe0cc]/35 bg-[#140d09]/55'} backdrop-blur-[2px]`}>
-        <svg viewBox="0 0 24 24" className={`h-[22px] w-[22px] md:h-[34px] md:w-[34px] ${active ? 'text-[#f0d79e]' : 'text-[#efe0cc]/85'}`} fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[i]} /></svg>
+    <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
+      <div data-ch="node" className="relative">
+        <div className={`relative grid h-[54px] w-[54px] place-items-center rounded-full border transition-colors duration-700 md:h-[92px] md:w-[92px] ${active ? 'border-[#c3a15e] bg-[#c3a15e]/15' : 'border-[#efe0cc]/35 bg-[#140d09]/55'} backdrop-blur-[2px]`}>
+          <svg viewBox="0 0 24 24" className={`h-[22px] w-[22px] md:h-[34px] md:w-[34px] ${active ? 'text-[#f0d79e]' : 'text-[#efe0cc]/85'}`} fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d={ICONS[i]} /></svg>
+        </div>
+        <div data-ch="node-label" className={`${T.sans} absolute whitespace-nowrap text-[12px] tracking-[.02em] md:left-1/2 md:top-full md:mt-3 md:-translate-x-1/2 md:text-center md:text-[14px] ${mob ? (at[0] < 150 ? 'left-full top-1/2 ml-3 -translate-y-1/2' : 'right-full top-1/2 mr-3 -translate-y-1/2 text-right') : ''}`}>
+          <span className="block text-[10px] font-semibold tabular-nums tracking-[.2em] text-[#c3a15e] md:text-[11px]">0{i + 1}</span>
+          <span className={`${T.serif} block text-[18px] italic md:text-[22px] ${active ? 'text-[#f2e6d4]' : 'text-[#efe0cc]/70'}`}>{t(SHORT[i])}</span>
+        </div>
       </div>
-      <div className={`${T.sans} absolute whitespace-nowrap text-[12px] tracking-[.02em] md:left-1/2 md:top-full md:mt-3 md:-translate-x-1/2 md:text-center md:text-[14px] ${mob ? (at[0] < 150 ? 'left-full top-1/2 ml-3 -translate-y-1/2' : 'right-full top-1/2 mr-3 -translate-y-1/2 text-right') : ''}`}>
-        <span className="block text-[10px] font-semibold tabular-nums tracking-[.2em] text-[#c3a15e] md:text-[11px]">0{i + 1}</span>
-        <span className={`${T.serif} block text-[18px] italic md:text-[22px] ${active ? 'text-[#f2e6d4]' : 'text-[#efe0cc]/70'}`}>{t(SHORT[i])}</span>
-      </div>
-    </motion.div>
+    </div>
   )
+}
+
+/* length fraction of the route at each node (route = lead-in + one cubic per node + lead-out) */
+function nodeFractions(svgEl, d, n) {
+  const segs = d.split(' C')
+  const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  svgEl.appendChild(tmp)
+  tmp.setAttribute('d', d); const total = tmp.getTotalLength() || 1
+  const out = []
+  for (let i = 1; i <= n; i++) { tmp.setAttribute('d', segs.slice(0, i + 1).join(' C')); out.push(tmp.getTotalLength() / total) }
+  tmp.remove()
+  return out
 }
 
 export default function Journey() {
   const { t, lang } = useLang()
-  const ref = useRef(null)
+  const ref = useRef(null), head = useRef(null), routeSvg = useRef(null)
   const mob = useIsMobile()
   const reduce = useReducedMotion()
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
-  const sp = useSpring(scrollYProgress, SOFT)
-  const one = useMotionValue(1)
-  const p = reduce ? one : sp
-
   const [act, setAct] = useState(reduce ? 4 : -1)
-  useMotionValueEvent(p, 'change', v => {
-    let a = -1
-    if (v >= DRAW[0] && v < ROUTE[0]) a = -1
-    if (v >= ROUTE[0]) { a = 0; (mob ? NODES_M : NODES_D).forEach((at, i) => { if (v >= thOf(at, mob) - 0.01) a = i }) }
-    setAct(x => (x === a ? x : a))
-  })
 
-  const skO = useTransform(p, [0, 0.03, 0.46, 0.56], [0.0, 1, 1, 0.16])
-  const skS = useTransform(p, [0.44, 0.58], [1, 0.84])
-  const skY = useTransform(p, [0.44, 0.58], ['0%', mob ? '-6%' : '-4%'])
-  const capO = useTransform(p, [0.06, 0.12, 0.42, 0.5], [0, 1, 1, 0])
-  const routeK = useTransform(p, v => ss(ROUTE[0], ROUTE[1], v))
   const boxRef = useRef(null)
   const [bw, bh] = useBox(boxRef)
   const rd = route(bw, bh, mob)
-  const routeO = useTransform(p, [ROUTE[0] - 0.02, ROUTE[0] + 0.01], [0, 1])
-  const dim = useTransform(p, [0, 0.5, 1], [0.8, 0.74, 0.58])
   const nodes = mob ? NODES_M : NODES_D
   const cur = act >= 0 ? SERVICES[act] : null
+
+  useChapter(head, (tl, $) => { PH.mask(tl, $('title-char'), 0, { each: 22 }) }, { deps: [lang] })
+
+  useScrub(ref, (tl, $) => {
+    const strokes = $('stroke'), n = strokes.length
+    const per = 70, step = (DRAW[1] - DRAW[0] - per) / Math.max(1, n - 1)
+    const drawn = svg.createDrawable(strokes)
+    utils.set(drawn, { draw: '0 0' })
+    tl.add(drawn, { draw: ['0 0', '0 1'], duration: per, ease: 'inOutSine', delay: stagger(step) }, DRAW[0])
+    utils.set($('sketch'), { opacity: 0 }); utils.set($('cap'), { opacity: 0 }); utils.set($('route'), { opacity: 0 })
+    tl.add($('sketch'), { opacity: [0, 1], duration: 30, ease: 'linear' }, 0)
+      .add($('sketch'), { opacity: [1, 0.16], scale: [1, 0.84], y: ['0%', mob ? '-6%' : '-4%'], duration: 120, ease: 'inOutSine' }, 450)
+      .add($('cap'), { opacity: [0, 1], duration: 60, ease: 'linear' }, 60)
+      .add($('cap'), { opacity: [1, 0], duration: 80, ease: 'linear' }, 420)
+      .add($('dim'), { opacity: [0.8, 0.58], duration: 1000, ease: 'linear' }, 0)
+      .add($('route'), { opacity: [0, 1], duration: 30, ease: 'linear' }, ROUTE[0] - 20)
+    const line = svg.createDrawable($('route-line'))
+    utils.set(line, { draw: '0 0' })
+    tl.add(line, { draw: ['0 0', '0 1'], duration: ROUTE[1] - ROUTE[0], ease: 'linear' }, ROUTE[0])
+    const fr = routeSvg.current ? nodeFractions(routeSvg.current, rd, nodes.length) : nodes.map((_, i) => (i + 1) / (nodes.length + 1))
+    const at = fr.map(f => ROUTE[0] + f * (ROUTE[1] - ROUTE[0]))
+    const nd = $('node'), lb = $('node-label')
+    utils.set(nd, { opacity: 0, scale: 0.55 }); utils.set(lb, { opacity: 0, y: 10 })
+    at.forEach((ms, i) => {
+      tl.add(nd[i], { opacity: [0, 1], scale: [0.55, 1], duration: 40, ease: 'outBack(1.6)' }, ms - 8)
+        .add(lb[i], { opacity: [0, 1], y: [10, 0], duration: 45, ease: 'outCubic' }, ms + 10)
+    })
+    let last = -2
+    tl.onRender = self => {
+      const ct = self.currentTime
+      let a = -1
+      if (ct >= ROUTE[0]) { a = 0; at.forEach((ms, i) => { if (ct >= ms - 8) a = i }) }
+      if (a !== last) { last = a; setAct(a) }
+    }
+  }, { enter: 'top top', leave: 'bottom bottom', deps: [mob, bw, bh] })
 
   return (
     <section id="journey" ref={ref} className={`relative bg-[#140d09] text-[#f2e6d4] ${reduce ? '' : 'h-[360vh] md:h-[380vh]'}`}>
       <div className={`${reduce ? 'relative min-h-[100svh]' : 'sticky top-0 h-[100svh]'} overflow-hidden`}>
         <Clip name="lake" still="/portfolio/yts/img/129.webp" pos="50% 50%" />
-        <motion.div aria-hidden className="absolute inset-0 bg-[#140d09]" style={{ opacity: dim }} />
+        <div data-ch="dim" aria-hidden className="absolute inset-0 bg-[#140d09]" style={{ opacity: 0.58 }} />
         <div aria-hidden className="absolute inset-x-0 top-0 h-[22vh] bg-gradient-to-b from-[#140d09] to-transparent" />
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-[26vh] bg-gradient-to-t from-[#140d09] to-transparent" />
 
         {/* title */}
-        <div className="relative z-10 px-5 pt-[88px] text-center md:pt-[104px]">
-          <h2 key={lang} className={`${DISPLAY} font-[600] uppercase leading-[.86] text-[#f2e6d4] text-[clamp(40px,11.2vw,64px)] md:text-[clamp(64px,6.6vw,118px)]`}>
-            <MaskLine>{t(S.a)}</MaskLine>
-            <MaskLine i={1}><span className={`${T.serif} mr-[.14em] align-[.1em] text-[.46em] font-normal normal-case italic tracking-normal text-[#d9bf86]`}>{t(S.to)}</span>{t(S.b)}</MaskLine>
-          </h2>
+        <div ref={head} className="relative z-10 px-5 pt-[88px] text-center md:pt-[104px]">
+          <SplitMask key={lang} name="title" lines={[t(S.a), <><span className={`${T.serif} mr-[.14em] align-[.1em] text-[.46em] font-normal normal-case italic tracking-normal text-[#d9bf86]`}>{t(S.to)}</span>{t(S.b)}</>]}
+            className={`${DISPLAY} font-[600] uppercase leading-[.86] text-[#f2e6d4] text-[clamp(40px,11.2vw,64px)] md:text-[clamp(64px,6.6vw,118px)]`} />
         </div>
 
         {/* his sketch, drawing itself */}
-        <motion.div aria-hidden style={{ opacity: skO, scale: skS, y: skY }}
-          className="pointer-events-none absolute inset-x-0 bottom-[22%] top-[27%] flex items-center justify-center md:bottom-[4%] md:top-[30%]">
+        <div data-ch="sketch" aria-hidden style={{ opacity: 0.16, transform: `translateY(${mob ? '-6%' : '-4%'}) scale(.84)` }}
+          className="pointer-events-none absolute inset-x-0 bottom-[22%] top-[27%] flex items-center justify-center will-change-transform md:bottom-[4%] md:top-[30%]">
           <svg viewBox={`0 0 ${SW} ${SH}`} className="h-full max-w-[92vw]" fill="none" stroke="#efe0cc" strokeOpacity=".9" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-            {PATHS.map((d, i) => <Stroke key={i} d={d} i={i} n={PATHS.length} p={p} />)}
+            {PATHS.map((d, i) => <path key={i} data-ch="stroke" d={d} />)}
           </svg>
-        </motion.div>
-        <motion.div style={{ opacity: reduce ? 0 : capO }} className="pointer-events-none absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-5 right-5 z-10 md:bottom-12 md:left-10 md:right-auto md:max-w-[340px]">
+        </div>
+        <div data-ch="cap" style={{ opacity: 0 }} className="pointer-events-none absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-5 right-5 z-10 md:bottom-12 md:left-10 md:right-auto md:max-w-[340px]">
           <p className={`${T.sans} text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]`}>01 · {t(SHORT[0])}</p>
           <p className={`${T.serif} mt-2 text-[18px] italic leading-[1.3] text-[#efe0cc]/90 md:text-[21px]`}>{t(S.sketch)}</p>
-        </motion.div>
+          <p className={`${T.sans} mt-3 hidden text-[11px] uppercase tracking-[.28em] text-[#efe0cc]/50 md:block`}>{t(S.hand)}</p>
+        </div>
 
         {/* gold route through the five stages */}
-        <motion.div ref={boxRef} style={{ opacity: routeO }} className={`absolute z-10 ${mob ? 'left-1/2 top-[37%] h-[40%] w-[300px] -translate-x-1/2' : 'inset-x-[4%] top-[38%] h-[34%]'}`}>
-          <svg viewBox={`0 0 ${bw} ${bh}`} className="absolute inset-0 h-full w-full overflow-visible" fill="none">
+        <div ref={boxRef} data-ch="route" className={`absolute z-10 ${mob ? 'left-1/2 top-[37%] h-[40%] w-[300px] -translate-x-1/2' : 'inset-x-[4%] top-[38%] h-[34%]'}`}>
+          <svg ref={routeSvg} viewBox={`0 0 ${bw} ${bh}`} className="absolute inset-0 h-full w-full overflow-visible" fill="none">
             <path d={rd} stroke="#efe0cc" strokeOpacity=".16" strokeWidth="1" strokeDasharray="3 6" />
-            <motion.path d={rd} stroke="#c3a15e" strokeWidth="1.4" strokeLinecap="round" style={{ pathLength: routeK }} />
+            <path data-ch="route-line" d={rd} stroke="#c3a15e" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
-          {nodes.map((at, i) => <Node key={i} i={i} at={at} p={p} mob={mob} active={act === i} />)}
-        </motion.div>
+          {nodes.map((at, i) => <Node key={i} i={i} at={at} mob={mob} active={act === i} />)}
+        </div>
 
-        {/* stage description */}
+        {/* stage description (state-driven swap; the timeline only sets which stage is active) */}
         <div className="absolute inset-x-5 bottom-[max(18px,env(safe-area-inset-bottom))] z-10 min-h-[92px] md:bottom-10 md:left-auto md:right-10 md:w-[380px]">
           <AnimatePresence mode="wait">
             {cur && (
-              <motion.div key={act + lang} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .6, ease: [0.22, 1, 0.36, 1] }}
+              <motion.div key={act + lang} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .45, ease: [0.16, 1, 0.3, 1] }}
                 className="md:text-right">
                 <p className={`${T.sans} text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]`}>{cur.k} · {t(cur.t)}</p>
                 <p className={`${T.sans} mt-2 text-[14.5px] leading-[1.55] text-[#efe0cc]/80 md:text-[15px]`}>{t(cur.d)}</p>
@@ -169,7 +190,6 @@ export default function Journey() {
             )}
           </AnimatePresence>
         </div>
-        <motion.p style={{ opacity: capO }} className={`${T.sans} pointer-events-none absolute bottom-12 right-10 z-10 hidden text-[11px] uppercase tracking-[.28em] text-[#efe0cc]/50 md:block`}>{t(S.hand)}</motion.p>
       </div>
     </section>
   )

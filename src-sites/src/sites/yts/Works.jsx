@@ -1,13 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useMotionValue } from 'framer-motion'
-import { useIsMobile } from '../../lib/kit'
+import { useIsMobile, useLite } from '../../lib/kit'
 import { useLang } from './i18n'
 import { T, WORKS, img } from './data'
-import { ChapterFlood, CountUp, MaskLine, Stagger, useEnter } from './motion'
+import { ChapterFlood } from './motion'
+import { useChapter, PH, CountTo, DUR, EASE as CE, STAGGER, animate, stagger, utils, isReduced } from './choreo'
 import { D, CineStyle } from './cine'
 
-/* v3 Works — pure DOM: filter tabs, a two-row draggable contact-sheet strip, lightbox, Israel row. No canvas. */
+/* v3 Works — pure DOM: filter tabs, a two-row draggable contact-sheet strip, lightbox, Israel row. No canvas.
+   V9 motion (choreo): entrance = one timeline (kicker → count → headline words → body → tabs → the visible
+   frames). The strip = "scroll-velocity planes": page-scroll and drag velocity are smoothed (EMA) and
+   spring-damped into two CSS vars (--vx/--vy) that tilt/skew every frame — transform only, rAF only while
+   moving. Filter change = the visible frames fold out (stagger), the new set re-flows in by x position. */
 const EASE = [0.16, 1, 0.3, 1]
 const pad = (n, l = 2) => String(n).padStart(l, '0')
 
@@ -63,10 +68,10 @@ function Thumb({ it, h, onOpen, dragged }) {
   const { t } = useLang()
   const sketch = it.kind === 'sketch'
   return (
+    <div data-ch="thumb" className="shrink-0" style={{ width: Math.round(h * it.ar), height: h }}>
     <button type="button" onClick={e => { if (dragged.current) { e.preventDefault(); return } onOpen(it) }}
       aria-label={`${t(KIND[it.kind].cap)} ${pad(it.n, 3)}`}
-      style={{ width: Math.round(h * it.ar), height: h }}
-      className={`group relative shrink-0 overflow-hidden rounded-[4px] [content-visibility:auto] outline-none ring-[#c3a15e] focus-visible:ring-2 ${sketch ? 'bg-[#e6ddcc]' : 'bg-[#1a1713]'}`}>
+      className={`yts-plane group relative h-full w-full overflow-hidden rounded-[4px] [content-visibility:auto] outline-none ring-[#c3a15e] focus-visible:ring-2 ${sketch ? 'bg-[#e6ddcc]' : 'bg-[#1a1713]'}`}>
       <img src={img(it.id, true)} alt="" loading="lazy" decoding="async" draggable={false}
         className={`h-full w-full select-none object-cover transition-transform duration-[900ms] [transition-timing-function:cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.06] ${sketch ? 'p-[7%] mix-blend-multiply [filter:sepia(.25)_contrast(1.05)]' : 'yts-grade'}`} />
       {sketch && <span aria-hidden className="pointer-events-none absolute inset-0 shadow-[inset_0_0_40px_rgba(140,110,60,.18)]" />}
@@ -75,13 +80,67 @@ function Thumb({ it, h, onOpen, dragged }) {
         <span className="text-[11px] tabular-nums text-white/65">{pad(it.n, 3)}</span>
       </span>
     </button>
+    </div>
   )
 }
 
+const PLANE_CSS = `.yts-planes{--vx:0;--vy:0}
+.yts-plane{transform:perspective(900px) rotateY(calc(var(--vx) * 1deg)) rotateX(calc(var(--vy) * 1deg)) skewX(calc(var(--vx) * -.3deg));transform-origin:50% 50%;backface-visibility:hidden}
+.yts-planes [data-row="1"] .yts-plane{transform:perspective(900px) rotateY(calc(var(--vx) * 1deg)) rotateX(calc(var(--vy) * -1deg)) skewX(calc(var(--vx) * -.3deg))}`
+
+/* scroll-velocity planes: page scroll (dy) + strip scroll (dx) → smoothed velocity → damped spring → css vars.
+   EMA on the raw velocity kills wheel/touch jitter; the spring (critically damped-ish) eases to 0 when you stop.
+   The loop runs only while the strip is on screen and something is still moving. */
+function usePlanes(scroller, host, on) {
+  useEffect(() => {
+    const el = scroller.current, box = host.current
+    if (!on || !el || !box) return
+    let raf = 0, vis = false, last = performance.now()
+    let py = scrollY, px = el.scrollLeft, evx = 0, evy = 0
+    const s = { x: 0, vx: 0, y: 0, vy: 0 }
+    const MAX = 9, K = 170, C = 26 // spring stiffness / damping (per second units)
+    const clamp = v => (v > MAX ? MAX : v < -MAX ? -MAX : v)
+    const tick = now => {
+      const dt = Math.min(0.05, (now - last) / 1000) || 0.016; last = now
+      const dy = scrollY - py, dx = el.scrollLeft - px; py = scrollY; px = el.scrollLeft
+      evy += ((dy / dt) - evy) * 0.18; evx += ((dx / dt) - evx) * 0.18
+      const ty = clamp(evy * -0.0042), tx = clamp(evx * -0.006)
+      s.vx += ((tx - s.x) * K - s.vx * C) * dt; s.x += s.vx * dt
+      s.vy += ((ty - s.y) * K - s.vy * C) * dt; s.y += s.vy * dt
+      const rx = Math.round(s.x * 100) / 100, ry = Math.round(s.y * 100) / 100
+      box.style.setProperty('--vx', rx); box.style.setProperty('--vy', ry)
+      const still = Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(evx) * 0.01 + Math.abs(evy) * 0.01 < 0.02
+      if (still) { box.style.setProperty('--vx', 0); box.style.setProperty('--vy', 0); evx = evy = 0; raf = 0; return }
+      raf = requestAnimationFrame(tick)
+    }
+    const wake = () => { if (vis && !raf) { last = performance.now(); raf = requestAnimationFrame(tick) } }
+    const io = new IntersectionObserver(([e]) => { vis = e.isIntersecting; py = scrollY; px = el.scrollLeft; if (vis) wake() })
+    io.observe(box)
+    addEventListener('scroll', wake, { passive: true }); el.addEventListener('scroll', wake, { passive: true })
+    return () => { io.disconnect(); removeEventListener('scroll', wake); el.removeEventListener('scroll', wake); cancelAnimationFrame(raf) }
+  }, [on])
+}
+
+/* thumbs whose left edge is inside the viewport, sorted by x (the re-flow / entrance order) */
+const visibleThumbs = root => [...root.querySelectorAll('[data-ch="thumb"]')]
+  .map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.left < innerWidth && r.right > 0)
+  .sort((a, b) => a[1].left - b[1].left).map(([e]) => e)
+
 /* two balanced rows; mouse drag with inertia, native swipe on touch */
-function Strip({ list, h, onOpen }) {
+function Strip({ list, h, onOpen, reflow }) {
   const { t } = useLang()
-  const ref = useRef(null), dragged = useRef(false), st = useRef({ down: false, x: 0, sl: 0, v: 0, lx: 0, lt: 0, raf: 0 })
+  const lite = useLite()
+  const ref = useRef(null), host = useRef(null), dragged = useRef(false), st = useRef({ down: false, x: 0, sl: 0, v: 0, lx: 0, lt: 0, raf: 0 })
+  usePlanes(ref, host, !lite && !isReduced())
+  // filter change: the new set re-flows in (staggered by x), only the frames you can see
+  useLayoutEffect(() => {
+    if (!reflow || isReduced() || !host.current) return
+    const els = visibleThumbs(host.current)
+    if (!els.length) return
+    utils.set(els, { opacity: 0, y: 28, scale: 0.94 })
+    const a = animate(els, { opacity: [0, 1], y: [28, 0], scale: [0.94, 1], duration: DUR.s, ease: CE.out, delay: stagger(STAGGER * 0.6) })
+    return () => a.revert()
+  }, [])
   const prog = useMotionValue(0), thumb = useMotionValue(1)
   const rows = useMemo(() => {
     const r = [[], []], w = [0, 0]
@@ -120,18 +179,19 @@ function Strip({ list, h, onOpen }) {
   }
   const nudge = d => { const el = ref.current; el.scrollBy({ left: d * el.clientWidth * 0.75, behavior: 'smooth' }) }
   return (
-    <div>
+    <div ref={host} className="yts-planes">
+      <style>{PLANE_CSS}</style>
       <div ref={ref} onPointerDown={down} onDragStart={e => e.preventDefault()}
         className="cursor-grab overflow-x-auto overscroll-x-contain px-5 pb-1 [scrollbar-width:none] md:px-10 [&::-webkit-scrollbar]:hidden">
         <div className="flex w-max flex-col gap-2 md:gap-2.5">
           {rows.map((r, k) => (
-            <div key={k} className={`flex gap-2 md:gap-2.5 ${k ? 'pl-[6vw]' : ''}`}>
+            <div key={k} data-row={k} className={`flex gap-2 md:gap-2.5 ${k ? 'pl-[6vw]' : ''}`}>
               {r.map(it => <Thumb key={it.id} it={it} h={h} onOpen={onOpen} dragged={dragged} />)}
             </div>
           ))}
         </div>
       </div>
-      <div className="mx-auto mt-6 flex max-w-[1440px] items-center gap-5 px-5 md:px-10">
+      <div data-ch="pager" className="mx-auto mt-6 flex max-w-[1440px] items-center gap-5 px-5 md:px-10">
         <div className="relative h-px flex-1 bg-[rgba(239,232,220,.14)]">
           <ProgressThumb prog={prog} thumb={thumb} />
         </div>
@@ -221,8 +281,9 @@ function Lightbox({ list, index, setIndex }) {
   )
 }
 
-/* kinetic headline (V8 condensed caps + italic serif middle word): the active filter's word lights up gold */
-function Headline({ filter, p }) {
+/* kinetic headline (V8 condensed caps + italic serif middle word): the active filter's word lights up gold.
+   The mask slide (data-ch="hw") is the chapter's; the gold/dim state is framer on the inner span (no overlap). */
+function Headline({ filter }) {
   const { t } = useLang()
   const words = ['sketch', 'render', 'build']
   return (
@@ -231,9 +292,11 @@ function Headline({ filter, p }) {
         const on = filter === 'all' || filter === k
         const serif = i === 1
         return (
-          <MaskLine key={k} p={p} i={i} step={.14} span={.62} from="left" inline className="mr-[.18em]">
-            <motion.span className={`inline-block ${serif ? `${T.serif} normal-case italic font-normal tracking-[-.01em]` : ''}`} animate={{ opacity: on ? 1 : 0.2, color: filter === k ? '#d9bf86' : '#efe8dc' }} transition={{ duration: 0.6, ease: EASE }}>{t(KIND[k].word)}</motion.span>
-          </MaskLine>
+          <span key={k} className="mr-[.18em] inline-block overflow-hidden pb-[.1em] -mb-[.06em] align-bottom">
+            <span data-ch="hw" className="inline-block">
+              <motion.span className={`inline-block ${serif ? `${T.serif} normal-case italic font-normal tracking-[-.01em]` : ''}`} animate={{ opacity: on ? 1 : 0.2, color: filter === k ? '#d9bf86' : '#efe8dc' }} transition={{ duration: 0.6, ease: EASE }}>{t(KIND[k].word)}</motion.span>
+            </span>
+          </span>
         )
       })}
     </h2>
@@ -241,53 +304,79 @@ function Headline({ filter, p }) {
 }
 
 function IsraelRow() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const ref = useRef(null)
+  useChapter(ref, (tl, $) => {
+    PH.line(tl, $('il-rule'), 0, { dur: DUR.l })
+    PH.rise(tl, $('il'), 150, { each: 90, y: 0 })
+    const xs = $('il')
+    if (xs.length) { utils.set(xs, { x: -18 }); tl.add(xs, { x: [-18, 0], duration: DUR.s, ease: CE.out, delay: stagger(90) }, 150) }
+  }, { deps: [lang] })
   return (
-    <div className="mx-auto mt-16 max-w-[1440px] px-5 md:mt-20 md:px-10">
-      <Stagger dx={-18} dy={0} step={.09} itemClass="group flex items-baseline gap-3 md:block" className="grid items-baseline gap-y-3 border-y border-[rgba(239,232,220,.12)] py-6 md:grid-cols-[180px_1fr_1fr_1fr] md:gap-x-8">
-        <div className="text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]">{t({ en: 'Selected · Israel', it: 'Selezione · Israele' })}</div>
+    <div ref={ref} className="mx-auto mt-16 max-w-[1440px] px-5 md:mt-20 md:px-10">
+      <div className="relative grid items-baseline gap-y-3 border-b border-[rgba(239,232,220,.12)] py-6 md:grid-cols-[180px_1fr_1fr_1fr] md:gap-x-8">
+        <span aria-hidden data-ch="il-rule" className="absolute inset-x-0 top-0 h-px bg-[rgba(239,232,220,.12)]" />
+        <div data-ch="il" className="text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]">{t({ en: 'Selected · Israel', it: 'Selezione · Israele' })}</div>
         {WORKS.israel.map((p, i) => (
-          <React.Fragment key={i}>
+          <div key={i} data-ch="il" className="group flex items-baseline gap-3 md:block">
             <span className="text-[11px] font-semibold tabular-nums text-[#c3a15e] md:mr-2">{pad(i + 1)}</span>
             <span className={`${D} yts-d text-[26px] md:text-[30px]`}>{t(p.t)}</span>
             <span className="ml-auto text-[11px] font-semibold uppercase tracking-[.2em] text-[#efe8dc]/50 md:ml-0 md:mt-1 md:block">{t(p.p)}</span>
-          </React.Fragment>
+          </div>
         ))}
-      </Stagger>
+      </div>
     </div>
   )
 }
 
 export default function Works() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const mobile = useIsMobile()
   const [filter, setFilter] = useState('all')
   const [index, setIndex] = useState(null)
   const list = useMemo(() => ITEMS.filter(it => filter === 'all' || it.kind === filter), [filter])
   const open = it => setIndex(list.findIndex(x => x.id === it.id))
-  const head = useRef(null)
-  const hp = useEnter(head, { start: 'start 0.95', end: 'start 0.45' })
+  const sec = useRef(null), stripBox = useRef(null), reflow = useRef(false), busy = useRef(null)
+  // ONE entrance phrase: kicker → frame count → headline words slide out of their masks → body → tabs →
+  // the frames you can see rise in by x → pager hairline
+  useChapter(sec, (tl, $, root) => {
+    PH.rise(tl, $('kicker'), 0, { y: 0 })
+    PH.count(tl, $('count'), 100, { dur: DUR.l })
+    const hw = $('hw')
+    if (hw.length) { utils.set(hw, { x: '-104%' }); tl.add(hw, { x: ['-104%', '0%'], duration: DUR.m, ease: CE.out, delay: stagger(140) }, 120) }
+    PH.rise(tl, $('body'), 520)
+    PH.rise(tl, $('tabs'), 600)
+    PH.rise(tl, visibleThumbs(root), 640, { each: 40, y: 30 })
+    PH.rise(tl, $('pager'), 1000, { y: 0 })
+  }, { deps: [lang] })
+  // filter change: what you see folds out (stagger), then the new set mounts and re-flows in (Strip)
+  const change = f => {
+    if (f === filter) return
+    busy.current?.revert?.()
+    const els = stripBox.current && !isReduced() ? visibleThumbs(stripBox.current) : []
+    reflow.current = true
+    if (!els.length) { setFilter(f); return }
+    busy.current = animate(els, { opacity: 0, y: -18, scale: 0.96, duration: DUR.xs * 0.7, ease: CE.inOut, delay: stagger(18), onComplete: () => { busy.current = null; setFilter(f) } })
+  }
   return (
     <section id="works" className={`relative isolate overflow-x-clip bg-[#0b0a08] py-20 text-[#efe8dc] md:py-28 ${T.sans}`}>
       <CineStyle />
-            <ChapterFlood tint="26,40,52" glow="150,170,185" at="78% 38%" strength={0.9} />
-      <div ref={head} className="mx-auto max-w-[1440px] px-5 md:px-10">
-        <Stagger p={hp} dx={-16} dy={0} step={.08} className="flex items-center justify-between gap-4 text-[11px] font-semibold uppercase tracking-[.28em] text-[#efe8dc]/60">
-          <span className="flex items-center gap-3"><span className="h-px w-8 bg-[#c3a15e]" />{t({ en: 'Works', it: 'Progetti' })}</span>
-          <span className="text-[#efe8dc]/45"><CountUp p={hp} a={.15} to={ITEMS.length} pad={3} className="text-[#c3a15e]" /> {t({ en: 'frames', it: 'immagini' })}</span>
-        </Stagger>
-        <div className="mt-5 grid items-end gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-8"><Headline filter={filter} p={hp} /></div>
-          <Stagger p={hp} start={.4} className="lg:col-span-4 lg:justify-self-end"><p className="max-w-[36ch] text-[15px] leading-relaxed text-[#efe8dc]/62">{t({ en: 'A contact sheet of the practice — the hand sketch, the render, and the site where it became real.', it: 'Il provino dello studio — lo schizzo a mano, il render e il cantiere dove diventa realtà.' })}</p></Stagger>
+      <ChapterFlood tint="26,40,52" glow="150,170,185" at="78% 38%" strength={0.9} />
+      <div ref={sec}>
+        <div className="mx-auto max-w-[1440px] px-5 md:px-10">
+          <div className="flex items-center justify-between gap-4 text-[11px] font-semibold uppercase tracking-[.28em] text-[#efe8dc]/60">
+            <span data-ch="kicker" className="flex items-center gap-3"><span className="h-px w-8 bg-[#c3a15e]" />{t({ en: 'Works', it: 'Progetti' })}</span>
+            <span data-ch="kicker" className="text-[#efe8dc]/45"><CountTo to={ITEMS.length} pad={3} className="text-[#c3a15e]" /> {t({ en: 'frames', it: 'immagini' })}</span>
+          </div>
+          <div className="mt-5 grid items-end gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-8"><Headline filter={filter} /></div>
+            <div className="lg:col-span-4 lg:justify-self-end"><p data-ch="body" className="max-w-[36ch] text-[15px] leading-relaxed text-[#efe8dc]/62">{t({ en: 'A contact sheet of the practice — the hand sketch, the render, and the site where it became real.', it: 'Il provino dello studio — lo schizzo a mano, il render e il cantiere dove diventa realtà.' })}</p></div>
+          </div>
+          <div data-ch="tabs" className="-mx-5 mt-8 overflow-x-auto px-5 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_85%,transparent)] md:mx-0 md:mt-10 md:px-0 md:[mask-image:none] [&::-webkit-scrollbar]:hidden"><Tabs filter={filter} setFilter={change} /></div>
         </div>
-        <div className="-mx-5 mt-8 overflow-x-auto px-5 [scrollbar-width:none] [mask-image:linear-gradient(90deg,#000_85%,transparent)] md:mx-0 md:mt-10 md:px-0 md:[mask-image:none] [&::-webkit-scrollbar]:hidden"><Tabs filter={filter} setFilter={setFilter} /></div>
-      </div>
-      <div className="mt-6 md:mt-8">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={filter} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.5, ease: EASE }}>
-            <Strip list={list} h={mobile ? 168 : 250} onOpen={open} />
-          </motion.div>
-        </AnimatePresence>
+        <div ref={stripBox} className="mt-6 md:mt-8">
+          <Strip key={filter} list={list} h={mobile ? 168 : 250} onOpen={open} reflow={reflow.current} />
+        </div>
       </div>
       <IsraelRow />
       <Lightbox list={list} index={index} setIndex={setIndex} />

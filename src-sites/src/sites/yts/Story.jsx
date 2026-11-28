@@ -1,9 +1,8 @@
 import React, { useRef } from 'react'
-import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion'
 import { useIsMobile } from '../../lib/kit'
 import { useLang } from './i18n'
 import { T, PERSON } from './data'
-import { MaskLine } from './motion'
+import { useChapter, useScrub, SplitMask, PH, DUR, EASE, STAGGER, stagger, utils } from './choreo'
 import { DISPLAY, Pill } from './Hero'
 
 /* STORY v8 — Delta's "SINCE 1961, COFFEE that AWAKENS STORIES": a centred giant condensed statement
@@ -44,21 +43,16 @@ const PRINTS = [
   { id: 85, ar: 3662 / 5177, d: [56, 83, 9.5], m: [62, 85, 30], r: 6, s: 1.3, c: C.sketch },
 ]
 
-function Print({ x, p, mob, i }) {
+/* figure (data-ch="print") = entrance (anime timeline) · inner (data-ch="drift") = scroll drift (anime scrub).
+   Two elements, two jobs — nothing fights over the same transform. */
+function Print({ x, mob }) {
   const { t } = useLang()
-  const reduce = useReducedMotion()
-  const k = mob ? 120 : 280
-  const y = useTransform(p, [0, 1], [x.s * k * 0.5, -x.s * k * 0.5])
-  const rot = useTransform(p, [0, 1], [x.r - x.s * 2, x.r + x.s * 2])
   const pos = mob ? x.m : x.d
   if (!pos) return null
   const [l, top, w] = pos
   return (
-    <motion.figure
-      initial={{ opacity: 0, scale: .92 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, margin: '0px 0px -8% 0px' }}
-      transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1], delay: (i % 4) * .08 }}
-      className="absolute z-0" style={{ left: `${l}%`, top: `${top}%`, width: `${w}vw` }}>
-      <motion.div style={reduce ? { rotate: x.r } : { y, rotate: rot }} className="will-change-transform">
+    <figure data-ch={top < 30 ? 'print-a' : top < 55 ? 'print-b' : 'print-c'} className="absolute z-0" style={{ left: `${l}%`, top: `${top}%`, width: `${w}vw` }}>
+      <div data-ch="drift" data-s={x.s} data-r={x.r} className="will-change-transform" style={{ transform: `rotate(${x.r}deg)` }}>
         <div className="group bg-[#efe6d6] p-[5px] pb-0 shadow-[0_28px_50px_-18px_rgba(0,0,0,.75)] transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-1.5 md:p-[7px] md:pb-0">
           <div className="overflow-hidden bg-[#d9d0c0]" style={{ aspectRatio: x.ar }}>
             <img src={`/portfolio/yts/img/${x.id}-s.webp`} alt={t(x.c)} loading="lazy" decoding="async" draggable={false}
@@ -66,16 +60,44 @@ function Print({ x, p, mob, i }) {
           </div>
           <figcaption className={`${T.serif} truncate py-[5px] text-[10.5px] italic leading-none text-[#3a2a1e]/75 md:py-2 md:text-[13px]`}>{t(x.c)}</figcaption>
         </div>
-      </motion.div>
-    </motion.figure>
+      </div>
+    </figure>
   )
+}
+
+/* prints land like photos dropped on a table: from below, slightly larger, rotation settling */
+function dropPrints(tl, els, pos) {
+  if (!els.length) return
+  utils.set(els, { opacity: 0, y: 70, scale: 1.08, rotate: (_, i) => (i % 2 ? 4 : -4) })
+  tl.add(els, { opacity: [0, 1], y: [70, 0], scale: [1.08, 1], rotate: 0, duration: DUR.m, ease: EASE.out, delay: stagger(STAGGER * 1.6, { from: 'center' }) }, pos)
 }
 
 export default function Story() {
   const { t, lang } = useLang()
   const ref = useRef(null)
   const mob = useIsMobile()
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
+
+  // Entrance in three beats by height (the chapter is ~2 screens tall, so a single beat would play off-screen):
+  // A) top prints fan in as the chapter arrives · B) the statement rises char by char with the prints around it,
+  // then pill + body · C) the lower prints drop in. Each beat is ONE timeline.
+  const top = r => r.querySelector('[data-ch="story-a"]')
+  useChapter(ref, (tl, $) => dropPrints(tl, $('print-a'), 0), { deps: [mob], trigger: top, enter: '88% top' })
+  useChapter(ref, (tl, $) => {
+    PH.mask(tl, $('title-char'), 0, { each: 20 })
+    dropPrints(tl, $('print-b'), 120)
+    PH.rise(tl, $('body'), 700, { each: 90 })
+  }, { deps: [lang, mob], trigger: r => r.querySelector('[data-ch="story-b"]'), enter: '82% top' })
+  useChapter(ref, (tl, $) => dropPrints(tl, $('print-c'), 0), { deps: [mob], trigger: r => r.querySelector('[data-ch="story-c"]'), enter: '88% top' })
+
+  // drift: each print at its own speed across the whole pass (scrubbed, transform only)
+  useScrub(ref, (tl, $) => {
+    const k = mob ? 120 : 280
+    $('drift').forEach(el => {
+      const s = +el.dataset.s, r = +el.dataset.r
+      tl.add(el, { y: [s * k * 0.5, -s * k * 0.5], rotate: [r - s * 2, r + s * 2], duration: 1000, ease: 'linear' }, 0)
+    })
+  }, { enter: 'bottom top', leave: 'top bottom', deps: [mob] })
+
   return (
     <section id="story" ref={ref}
       className="relative isolate overflow-hidden bg-[#1e130d] text-[#f2e6d4]">
@@ -87,20 +109,18 @@ export default function Story() {
       </svg>
 
       <div className="relative min-h-[232svh] md:min-h-[175vh]">
-        {PRINTS.map((x, i) => <Print key={x.id} x={x} p={scrollYProgress} mob={mob} i={i} />)}
+        <span data-ch="story-a" aria-hidden className="absolute inset-x-0 top-0 h-px" />
+        <span data-ch="story-c" aria-hidden className="absolute inset-x-0 top-[60%] h-px" />
+        {PRINTS.map(x => <Print key={x.id} x={x} mob={mob} />)}
 
-        <div className="pointer-events-none absolute inset-x-0 top-[31%] z-10 px-5 text-center md:top-[31%]">
-          <h2 key={lang} className={`${DISPLAY} mx-auto font-[600] uppercase leading-[.86] tracking-[-.005em] text-[#f2e6d4] text-[clamp(46px,13.4vw,78px)] md:text-[clamp(84px,9vw,156px)]`}>
-            <MaskLine>{t(S.l1)}</MaskLine>
-            <MaskLine i={1}>{t(S.l2a)}</MaskLine>
-            <MaskLine i={2}><span className={`${T.serif} mr-[.16em] align-[.12em] text-[.42em] font-normal normal-case italic tracking-normal text-[#d9bf86]`}>{t(S.that)}</span>{t(S.l3)}</MaskLine>
-          </h2>
-          <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1], delay: .3 }}
-            className="pointer-events-auto mx-auto mt-8 flex max-w-[520px] flex-col items-center md:mt-10">
-            <Pill href="#studio">{t(S.cta)}</Pill>
-            <p className={`${T.sans} mt-7 max-w-[44ch] text-[15px] leading-[1.6] text-[#efe0cc]/70 md:text-[16px]`}>{t(S.body)}</p>
-            <p className={`${T.sans} mt-4 text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]`}>{t(PERSON.office)} · {t({ en: 'Italia', it: 'Italia' })}</p>
-          </motion.div>
+        <div data-ch="story-b" className="pointer-events-none absolute inset-x-0 top-[31%] z-10 px-5 text-center md:top-[31%]">
+          <SplitMask key={lang} name="title" lines={[t(S.l1), t(S.l2a), <><span className={`${T.serif} mr-[.16em] align-[.12em] text-[.42em] font-normal normal-case italic tracking-normal text-[#d9bf86]`}>{t(S.that)}</span>{t(S.l3)}</>]}
+            className={`${DISPLAY} mx-auto font-[600] uppercase leading-[.86] tracking-[-.005em] text-[#f2e6d4] text-[clamp(46px,13.4vw,78px)] md:text-[clamp(84px,9vw,156px)]`} />
+          <div className="pointer-events-auto mx-auto mt-8 flex max-w-[520px] flex-col items-center md:mt-10">
+            <div data-ch="body"><Pill href="#studio">{t(S.cta)}</Pill></div>
+            <p data-ch="body" className={`${T.sans} mt-7 max-w-[44ch] text-[15px] leading-[1.6] text-[#efe0cc]/70 md:text-[16px]`}>{t(S.body)}</p>
+            <p data-ch="body" className={`${T.sans} mt-4 text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]`}>{t(PERSON.office)} · {t({ en: 'Italia', it: 'Italia' })}</p>
+          </div>
         </div>
       </div>
       {/* bottom: melt into the Journey film */}

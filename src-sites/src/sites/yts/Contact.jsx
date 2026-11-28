@@ -3,8 +3,9 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { PORTFOLIO } from '../../lib/kit'
 import { useLang } from './i18n'
 import { T, COMPANIES, img } from './data'
-import { ChapterFlood, MaskLine, Stagger, useEnter } from './motion'
-import { D, S, CineStyle } from './cine'
+import { ChapterFlood } from './motion'
+import { D, S, Display, CineStyle } from './cine'
+import { useChapter, PH, FooterReveal, DUR } from './choreo'
 
 const EASE = [0.16, 1, 0.3, 1]
 const INTERESTS = [
@@ -90,7 +91,7 @@ function Form() {
     if (!Object.keys(er).length) setSent(true)
   }
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence mode="wait" initial={false}>
       {sent ? <Thanks key="ok" name={s.name} interest={s.interest} reset={() => { setS(empty); setSent(false) }} /> : (
         <motion.form key="form" onSubmit={submit} noValidate initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.5 }}>
           <div className="grid gap-x-8 md:grid-cols-2">
@@ -117,23 +118,36 @@ function Form() {
 
 const GROUP_LINE = COMPANIES
 
-function Footer() {
-  const { t } = useLang()
+/* sits sticky under the contact chapter (FooterReveal); when the page starts lifting off it,
+   one phrase: YTS chars rise → group label + companies → legal row */
+function Footer({ lift }) {
+  const { t, lang } = useLang()
+  const ref = useRef(null)
+  useChapter(ref, (tl, $) => {
+    PH.mask(tl, $('f-char'), 0, { each: 60, dur: DUR.l })
+    PH.rise(tl, $('f-label'), 200)
+    PH.rise(tl, $('f-co'), 260, { each: 35, y: 10, dur: DUR.s })
+    PH.line(tl, $('f-rule'), 400, { dur: DUR.l })
+    PH.fade(tl, $('f-legal'), 600, { each: 80 })
+  }, { enter: '92% bottom', trigger: () => lift.current, deps: [lang] })
   return (
-    <footer className="relative border-t border-[rgba(239,232,220,.08)] bg-[#080706] text-[#efe8dc]">
+    <footer ref={ref} className="relative border-t border-[rgba(239,232,220,.08)] bg-[#080706] text-[#efe8dc]">
       <div className="mx-auto max-w-[1440px] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-14 md:px-10 md:pb-8">
         <div className="grid items-end gap-8 md:grid-cols-12">
-          <div className={`${D} yts-d text-[34vw] leading-[.8] md:col-span-5 md:text-[13vw] 2xl:text-[190px]`}>YTS<span className="text-[#c3a15e]">.</span></div>
+          <div aria-label="YTS" className={`${D} yts-d overflow-hidden pb-[.04em] text-[34vw] leading-[.8] md:col-span-5 md:text-[13vw] 2xl:text-[190px]`}>
+            <span aria-hidden className="inline-block">{['Y', 'T', 'S'].map(c => <span key={c} data-ch="f-char" className="inline-block">{c}</span>)}<span data-ch="f-char" className="inline-block text-[#c3a15e]">.</span></span>
+          </div>
           <div className="md:col-span-7">
-            <div className="mb-3 text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]">YTS Group</div>
+            <div data-ch="f-label" className="mb-3 text-[11px] font-semibold uppercase tracking-[.28em] text-[#c3a15e]">YTS Group</div>
             <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-[#efe8dc]/60">
-              {GROUP_LINE.map(c => <li key={c}>{c}</li>)}
+              {GROUP_LINE.map(c => <li key={c} data-ch="f-co">{c}</li>)}
             </ul>
           </div>
         </div>
-        <div className="mt-10 flex flex-col gap-3 border-t border-[rgba(239,232,220,.1)] pt-5 text-[12px] text-[#efe8dc]/50 md:flex-row md:items-center md:justify-between">
-          <span>© YTS Group · {t({ en: 'Independent website concept, not affiliated', it: 'Concept di sito indipendente, non affiliato' })}</span>
-          <div className="flex flex-wrap gap-x-6">
+        <div className="relative mt-10 flex flex-col gap-3 pt-5 text-[12px] text-[#efe8dc]/50 md:flex-row md:items-center md:justify-between">
+          <span aria-hidden data-ch="f-rule" className="absolute inset-x-0 top-0 h-px bg-[rgba(239,232,220,.1)]" />
+          <span data-ch="f-legal">© YTS Group · {t({ en: 'Independent website concept, not affiliated', it: 'Concept di sito indipendente, non affiliato' })}</span>
+          <div data-ch="f-legal" className="flex flex-wrap gap-x-6">
             <a href="https://yehiel-tsubery.com" target="_blank" rel="noopener" className="inline-flex min-h-[44px] items-center transition-colors hover:text-[#efe8dc]">yehiel-tsubery.com</a>
             <a href={PORTFOLIO} className="inline-flex min-h-[44px] items-center transition-colors hover:text-[#efe8dc]">{t({ en: 'Concept by Artem', it: 'Concept di Artem' })}</a>
             <a href="#top" className="inline-flex min-h-[44px] items-center transition-colors hover:text-[#efe8dc]">{t({ en: 'Top ↑', it: 'Su ↑' })}</a>
@@ -160,61 +174,67 @@ function Backdrop() {
 }
 
 export default function Contact() {
-  const { t } = useLang()
-  const head = [t({ en: 'A private', it: 'Una conversazione' }), t({ en: 'conversation.', it: 'privata.' })]
-  const col = useRef(null)
-  const p = useEnter(col, { start: 'start 0.95', end: 'start 0.45' })
+  const { t, lang } = useLang()
+  const col = useRef(null), lift = useRef(null)
+  // ONE phrase: kicker → headline chars → body → studio facts → map → site link → the form card rises in
+  useChapter(col, (tl, $) => {
+    PH.rise(tl, $('kicker'), 0, { y: 0 })
+    PH.mask(tl, $('title-char'), 100, { each: 22 })
+    PH.rise(tl, $('body'), 520)
+    PH.line(tl, $('rule'), 600)
+    PH.rise(tl, $('fact'), 660, { each: 90 })
+    PH.wipe(tl, $('map'), 760, { dir: 'down', dur: DUR.m })
+    PH.rise(tl, $('link'), 900)
+    PH.rise(tl, $('card'), 420, { y: 40, dur: DUR.m + 200 })
+  }, { deps: [lang] })
   return (
-    <section id="contact" className={`relative isolate bg-[#0b0a08] text-[#efe8dc] ${T.sans}`}>
+    <section id="contact" className={`relative isolate bg-[#080706] text-[#efe8dc] ${T.sans}`}>
       <CineStyle />
-      <div className="relative overflow-clip">
+      <FooterReveal footer={<Footer lift={lift} />}>
+      <div ref={lift} className="relative overflow-clip">
         <Backdrop />
         <ChapterFlood tint="16,40,54" glow="217,191,134" at="70% 55%" strength={0.7} layer="" className="mix-blend-screen" />
         {/* the founder chapter melts into the lake at dusk — no edge */}
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-[#0b0a08] to-[#0b0a08]/0 md:h-64" />
-        <div className="relative mx-auto grid max-w-[1440px] gap-10 px-5 py-20 md:px-10 md:py-24 lg:grid-cols-12 lg:gap-10">
-          <div ref={col} className="flex flex-col lg:col-span-5">
-            <Stagger p={p} dx={-16} dy={0}><div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[.28em] text-[#efe8dc]/60"><span className="h-px w-8 bg-[#c3a15e]" />{t({ en: 'Private inquiry', it: 'Richiesta privata' })}</div></Stagger>
-            <h2 className={`${D} yts-d mt-5 text-[17vw] lg:text-[7.4vw] 2xl:text-[112px]`}>
-              {head.map((w, i) => (
-                <MaskLine key={i} p={p} i={i + .6} step={.14} from="left" className="pb-[.06em]" inner={i ? `${S} normal-case italic font-normal tracking-[-.01em] text-[#d9bf86]` : ''}>{w}</MaskLine>
-              ))}
-            </h2>
-            <Stagger p={p} start={.45} step={.08}>
-            <p className="mt-6 max-w-[38ch] text-[15.5px] leading-relaxed text-[#efe8dc]/75">{t({ en: 'About a residence on Lake Como or in Volterra, a building of your own, or an invitation to the club — tell the studio a little, in the language you prefer.', it: 'Per una residenza sul Lago di Como o a Volterra, un edificio tutto vostro o un invito al club — raccontate qualcosa allo studio, nella lingua che preferite.' })}</p>
-            <div className="mt-8 border-t border-[rgba(239,232,220,.14)] pt-5">
+        <div ref={col} className="relative mx-auto grid max-w-[1440px] gap-10 px-5 py-20 md:px-10 md:py-24 lg:grid-cols-12 lg:gap-10">
+          <div className="flex flex-col lg:col-span-5">
+            <div data-ch="kicker" className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[.28em] text-[#efe8dc]/60"><span className="h-px w-8 bg-[#c3a15e]" />{t({ en: 'Private inquiry', it: 'Richiesta privata' })}</div>
+            <Display className="mt-5 text-[17vw] lg:text-[7.4vw] 2xl:text-[112px]"
+              lines={[[t({ en: 'A private', it: 'Una conversazione' })], [{ i: t({ en: 'conversation.', it: 'privata.' }) }]]} />
+            <p data-ch="body" className="mt-6 max-w-[38ch] text-[15.5px] leading-relaxed text-[#efe8dc]/75">{t({ en: 'About a residence on Lake Como or in Volterra, a building of your own, or an invitation to the club — tell the studio a little, in the language you prefer.', it: 'Per una residenza sul Lago di Como o a Volterra, un edificio tutto vostro o un invito al club — raccontate qualcosa allo studio, nella lingua che preferite.' })}</p>
+            <div className="relative mt-8 pt-5">
+              <span aria-hidden data-ch="rule" className="absolute inset-x-0 top-0 h-px bg-[rgba(239,232,220,.14)]" />
               <dl className="grid grid-cols-2 gap-6">
-                <div>
+                <div data-ch="fact">
                   <dt className="text-[11px] font-semibold uppercase tracking-[.28em] text-[#efe8dc]/50">{t({ en: 'Studio', it: 'Studio' })}</dt>
                   <dd className={`${T.serif} mt-2 text-[22px] leading-[1.2] md:text-[24px]`}>Ramat Gan<span className="block text-[13px] not-italic text-[#efe8dc]/50 [font-family:'Inter_Tight',sans-serif]">{t({ en: 'Israel', it: 'Israele' })}</span></dd>
                 </div>
-                <div>
+                <div data-ch="fact">
                   <dt className="text-[11px] font-semibold uppercase tracking-[.28em] text-[#efe8dc]/50">{t({ en: 'Projects', it: 'Progetti' })}</dt>
                   <dd className={`${T.serif} mt-2 text-[22px] leading-[1.2] md:text-[24px]`}>{t({ en: 'Lake Como', it: 'Lago di Como' })}, Volterra<span className="block text-[13px] text-[#efe8dc]/50 [font-family:'Inter_Tight',sans-serif]">{t({ en: 'Italy', it: 'Italia' })}</span></dd>
                 </div>
               </dl>
             </div>
-            <div className="mt-6 h-[130px] overflow-hidden rounded-[4px] bg-white/5 ring-1 ring-[rgba(239,232,220,.14)]">
+            <div data-ch="map" className="mt-6 h-[130px] overflow-hidden rounded-[4px] bg-white/5 ring-1 ring-[rgba(239,232,220,.14)]">
               <iframe title={t({ en: 'Map — Ramat Gan', it: 'Mappa — Ramat Gan' })} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-full w-full border-0 opacity-80 [filter:grayscale(1)_invert(.9)_contrast(.9)]"
                 src="https://maps.google.com/maps?q=Ramat%20Gan%2C%20Israel&z=12&output=embed" />
             </div>
-            </Stagger>
-            <a href="https://yehiel-tsubery.com" target="_blank" rel="noopener" className="group mt-6 inline-flex min-h-[44px] items-center gap-3 self-start text-[15px] font-semibold">
+            <a data-ch="link" href="https://yehiel-tsubery.com" target="_blank" rel="noopener" className="group mt-6 inline-flex min-h-[44px] items-center gap-3 self-start text-[15px] font-semibold">
               <span className="border-b border-[#c3a15e]/50 pb-0.5 transition-colors group-hover:border-[#c3a15e]">yehiel-tsubery.com</span>
               <span className="transition-transform duration-500 group-hover:translate-x-1">↗</span>
             </a>
           </div>
           <div className="lg:col-span-6 lg:col-start-7 lg:self-center">
-            <motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-10%' }} transition={{ duration: 1.1, ease: EASE }}
+            <div data-ch="card"
               className="relative overflow-hidden rounded-[6px] bg-[#0b0a08]/55 p-6 shadow-[0_50px_120px_-40px_rgba(0,0,0,.7)] ring-1 ring-[rgba(239,232,220,.12)] backdrop-blur-xl backdrop-saturate-150 md:p-9">
               <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[6px] bg-[linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,0)_40%,rgba(195,161,94,.06)_100%)]" />
               <div aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#c3a15e]/60 to-transparent" />
               <div className="relative"><Form /></div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </div>
-      <Footer />
+      </FooterReveal>
     </section>
   )
 }

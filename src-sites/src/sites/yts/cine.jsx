@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { useReducedMotion } from 'framer-motion'
 import { useLite } from '../../lib/kit'
 import { T } from './data'
 
@@ -33,27 +33,38 @@ export function CineStyle() { return <style>{CSS}</style> }
 
 /* ── Display headline ──
    lines: [ ['IL GIARDINO'], [{ c: 'di' }, 'TEODOLINDA'] ]  — strings = condensed caps, {c} = italic serif connector,
-   {i: 'Campani'} = big italic serif word (same size as caps). Each line slides up from a mask when in view. */
-export function Display({ lines, className = '', as: Tag = 'h2', delay = 0, center = false, cTone = 'text-[#d9bf86]', once = true }) {
-  const M = motion[Tag]
-  // the observer sits on the heading itself (the lines start clipped inside their masks, so they can't observe)
+   {i: 'Campani'} = big italic serif word (same size as caps).
+   V9: static markup only — the section's choreo timeline (useChapter + PH.mask) drives it.
+   Each line = a mask; caps are split into chars (data-ch="<name>-char"); connectors/serif words are one unit,
+   wrapped in a full-size box so they travel a whole line height like the caps. Reduced motion = final state. */
+const label = lines => lines.map(ln => ln.map(w => (typeof w === 'string' ? w : w.c || w.i)).join(' ')).join(' ')
+export function Display({ lines, className = '', as: Tag = 'h2', center = false, cTone = 'text-[#d9bf86]', name = 'title', chars = true }) {
   return (
-    <M className={`${D} yts-d ${className}`} initial="h" whileInView="s" viewport={{ once, margin: '0px 0px -6% 0px' }}>
+    <Tag className={`${D} yts-d ${className}`} aria-label={label(lines)}>
       {lines.map((ln, i) => (
-        <span key={i} className={`block overflow-hidden pb-[.08em] -mb-[.04em] ${center ? 'text-center' : ''}`}>
-          <motion.span className="block will-change-transform"
-            variants={{ h: { y: '108%' }, s: { y: '0%', transition: { duration: 1.15, ease: E, delay: delay + i * 0.09 } } }}>
-            {ln.map((w, k) => <Word key={k} w={w} cTone={cTone} />)}
-          </motion.span>
+        <span key={i} aria-hidden className={`block overflow-hidden pb-[.08em] -mb-[.04em] ${center ? 'text-center' : ''}`}>
+          <span data-ch={`${name}-line`} className="block">
+            {ln.map((w, k) => <Word key={k} w={w} cTone={cTone} name={name} chars={chars} />)}
+          </span>
         </span>
       ))}
-    </M>
+    </Tag>
   )
 }
-function Word({ w, cTone }) {
-  if (typeof w === 'string') return <span className="mx-[.06em] inline-block">{w}</span>
-  if (w.c) return <span className={`${S} mx-[.14em] inline-block align-[.32em] text-[.38em] normal-case italic leading-none tracking-normal ${cTone}`}>{w.c}</span>
-  return <span className={`${S} mx-[.06em] inline-block normal-case italic tracking-[-.01em] ${cTone}`} style={{ fontWeight: 400 }}>{w.i}</span>
+function Caps({ text, name }) {
+  const words = text.split(' ')
+  return words.map((wd, i) => (
+    <React.Fragment key={i}>
+      <span className="inline-block whitespace-nowrap">{[...wd].map((c, j) => <span key={j} data-ch={`${name}-char`} className="inline-block">{c}</span>)}</span>
+      {i < words.length - 1 ? ' ' : null}
+    </React.Fragment>
+  ))
+}
+function Word({ w, cTone, name, chars }) {
+  const ch = chars ? `${name}-char` : undefined
+  if (typeof w === 'string') return <span className="mx-[.06em] inline-block">{chars ? <Caps text={w} name={name} /> : w}</span>
+  if (w.c) return <span data-ch={ch} className="inline-block"><span className={`${S} mx-[.14em] inline-block align-[.32em] text-[.38em] normal-case italic leading-none tracking-normal ${cTone}`}>{w.c}</span></span>
+  return <span data-ch={ch} className={`${S} mx-[.06em] inline-block normal-case italic tracking-[-.01em] ${cTone}`} style={{ fontWeight: 400 }}>{w.i}</span>
 }
 
 export function Eyebrow({ children, className = '', tone = 'text-[#efe8dc]/70', center = false }) {
