@@ -73,7 +73,9 @@ export function useFilmStepper(enabled = true) {
       if (target(dir) == null) return
       e.preventDefault(); e.stopImmediatePropagation()
       // one beat per gesture: a continuous stream (trackpad inertia) only triggers once
-      if (busy || t < busyUntil || (gap < 140 && t < busyUntil + 600)) { busyUntil = Math.max(busyUntil, t + 120); return }
+      if (busy || t < busyUntil) return
+      // a continuous stream (trackpad inertia / steady wheel) may start the next beat ~0.45 s after the previous one ended
+      if (gap < 140 && t < busyUntil + 450) return
       if (Math.abs(e.deltaY) < 4) return
       go(target(dir))
     }

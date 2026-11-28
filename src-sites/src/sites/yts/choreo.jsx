@@ -51,8 +51,19 @@ export const PH = {
   /* split chars / lines rise inside their masks */
   mask(tl, els, pos = 0, { each = 22, dur = DUR.m, from = '112%' } = {}) {
     if (!has(els)) return tl
-    utils.set(els, { y: from })
-    return tl.add(els, { y: [from, '0%'], duration: dur, ease: EASE.out, delay: stagger(each) }, pos)
+    // QA v9: '112%' of the unit's own height is not enough when a mask wraps to 2 rows on mobile (upper-row chars
+    // parked in the lower row stay visible) or for small serif connectors ('that', 'to', 'under'). Push each unit
+    // to just below the bottom of ITS mask (px), never less than 112% of itself.
+    const off = els.map(el => {
+      const m = el.parentElement?.closest('.overflow-hidden'), b = el.getBoundingClientRect()
+      if (!m || !b.height) return from
+      const a = m.getBoundingClientRect()
+      if (a.height > 6 * b.height || a.height > 480) return from
+      return Math.ceil(Math.max(a.bottom - b.top + 2, b.height * 1.12))
+    })
+    const f = (el, i) => off[i]
+    utils.set(els, { y: f })
+    return tl.add(els, { y: [f, 0], duration: dur, ease: EASE.out, delay: stagger(each) }, pos)
   },
   /* small UI: labels, body copy, pills */
   rise(tl, els, pos = 0, { each = STAGGER, dur = DUR.s, y = 16 } = {}) {
@@ -116,8 +127,18 @@ export function useChapter(ref, build, { enter = '75% top', deps = [], trigger, 
     // start on a quiet frame: optional `ready(root)` promise (fonts, poster decode) → two rAFs → play
     const go = () => Promise.resolve(ready && ready(root)).catch(() => {}).then(() =>
       requestAnimationFrame(() => requestAnimationFrame(() => { if (!dead) { started = true; tl.play() } })))
-    const obs = onScroll({ target: (trigger && trigger(root)) || root, enter, leave: 'top bottom', repeat: false, onEnter: () => { if (!fired) { fired = true; go() } } })
-    return () => { dead = true; obs.revert(); if (started) played.current = true; tl.revert(); sets.forEach(a => a.revert()) }
+    const tgt = (trigger && trigger(root)) || root
+    const obs = onScroll({ target: tgt, enter, leave: 'top bottom', repeat: false, onEnter: () => { if (!fired) { fired = true; go() } } })
+    // QA v9 safety net: a fast fling / anchor jump / mid-page reload can carry the trigger from "below the enter
+    // line" straight past "leave" in one frame, so onEnter never fires and the chapter stays hidden forever.
+    // Same rule as `enter` ('<n>% top|bottom' = that edge of the trigger above n% of the viewport), checked on
+    // mount and on scroll; once past the line the phrase plays (also when the section is already above).
+    const m = /^(-?\d+(?:\.\d+)?)%\s+(top|bottom)/.exec(enter), at = m ? m[1] / 100 : 0.75, edge = m ? m[2] : 'top'
+    let raf = 0
+    const check = () => { raf = 0; if (fired || dead) return; const r = tgt.getBoundingClientRect(); if (r[edge] < innerHeight * at) { fired = true; go() } }
+    const onS = () => { if (!raf) raf = requestAnimationFrame(check) }
+    addEventListener('scroll', onS, { passive: true }); onS()
+    return () => { dead = true; removeEventListener('scroll', onS); cancelAnimationFrame(raf); obs.revert(); if (started) played.current = true; tl.revert(); sets.forEach(a => a.revert()) }
   }, deps) // eslint-disable-line
 }
 
