@@ -207,7 +207,7 @@ function Planner() {
         <div className="mt-12 grid gap-6 lg:grid-cols-[.85fr_1.15fr]">
           <div className="rounded-[28px] border border-white/10 bg-white/[.04] p-6 md:p-8">
             <p className="text-[16px] font-bold">Что делаем</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {PL.map(x => { const on = sel.includes(x.k); return (
                 <button key={x.k} type="button" aria-pressed={on} onClick={() => tog(x.k)} className={`flex min-h-[64px] items-center gap-3 rounded-2xl border px-4 text-left text-[16px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${on ? 'border-[#b9a3d6] bg-[#b9a3d6] text-[#1d1722]' : 'border-white/15 hover:border-white/50'}`}>
                   <x.I size={20} className="shrink-0" />{x.t}
