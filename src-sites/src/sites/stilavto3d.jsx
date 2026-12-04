@@ -26,7 +26,11 @@ function Rim({ progress, finish = 'graphite', still = false }) {
   }, [])
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8d8a84', metalness: 0.6, roughness: 0.6 }), [])
   const rub = useMemo(() => new THREE.MeshStandardMaterial({ color: '#16171a', roughness: 0.85, metalness: 0 }), [])
-  const spokes = useMemo(() => Array.from({ length: 10 }, (_, i) => ((Math.floor(i / 2) / 5) * Math.PI * 2) + (i % 2 ? 0.13 : -0.13)), [])
+  const spokeGeo = useMemo(() => {
+    const sh = new THREE.Shape(); sh.moveTo(0.22, -0.03); sh.lineTo(0.9, -0.075); sh.lineTo(0.9, 0.075); sh.lineTo(0.22, 0.03); sh.closePath()
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2 }); g.translate(0, 0, -0.03); return g
+  }, [])
+  const spokes = useMemo(() => Array.from({ length: 10 }, (_, i) => ((Math.floor(i / 2) / 5) * Math.PI * 2) + (i % 2 ? 0.11 : -0.11)), [])
   const marks = useMemo(() => [[0.4, 0.5], [0.62, 0.3], [0.95, 0.42], [2.5, 0.6], [2.75, 0.35], [4.6, 0.5]], [])
   useFrame((st, dt) => {
     const p = still ? 0.75 : progress.get(), t = st.clock.elapsedTime, mob = size.width < 768, k = 1 - Math.exp(-Math.min(dt, 0.1) * 5)
@@ -36,7 +40,7 @@ function Rim({ progress, finish = 'graphite', still = false }) {
     mat.color.lerp(tmp, k * 1.6)
     mat.metalness += ((still ? f.m : THREE.MathUtils.lerp(0.6, f.m, paint)) - mat.metalness) * k
     mat.roughness += ((still ? f.r : THREE.MathUtils.lerp(0.62, f.r, paint)) - mat.roughness) * k
-    const sc = still ? (mob ? 0.95 : 1.05) : mob ? 0.92 : 1.18
+    const sc = (still ? (mob ? 1.35 : 1.5) : mob ? 0.92 : 1.18) * (1 - tin * 0.2)
     root.current.scale.setScalar(sc)
     root.current.position.set(still || mob ? 0 : 1.55, still ? 0.05 : mob ? 0.1 : 0.05, 0)
     const yaw = still ? -0.35 : THREE.MathUtils.lerp(-0.55, -0.25, ss(0.0, 0.3, p)) - ss(0.78, 0.96, p) * 0.2
@@ -58,14 +62,14 @@ function Rim({ progress, finish = 'graphite', still = false }) {
         <group ref={spin}>
           <mesh geometry={lathe} material={mat} rotation-x={Math.PI / 2} />
           {spokes.map((a, i) => (
-            <mesh key={i} material={mat} position={[Math.cos(a) * 0.53, Math.sin(a) * 0.53, 0.3]} rotation-z={a}>
-              <boxGeometry args={[0.72, 0.075, 0.09]} />
-            </mesh>
+            <mesh key={i} material={mat} geometry={spokeGeo} position-z={0.3} rotation={[0, 0.1, a, 'ZYX']} />
           ))}
           <mesh material={mat} rotation-x={Math.PI / 2} position-z={0.28}><cylinderGeometry args={[0.24, 0.27, 0.16, 40]} /></mesh>
           <mesh rotation-x={Math.PI / 2} position-z={0.37}><cylinderGeometry args={[0.1, 0.1, 0.03, 32]} /><meshStandardMaterial color="#1b1b1d" metalness={0.6} roughness={0.3} /></mesh>
           {[0, 1, 2, 3, 4].map(i => { const a = (i / 5) * Math.PI * 2 + Math.PI / 5; return (
             <mesh key={i} rotation-x={Math.PI / 2} position={[Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.37]}><cylinderGeometry args={[0.028, 0.028, 0.04, 12]} /><meshStandardMaterial color="#c9c9c9" metalness={1} roughness={0.2} /></mesh>) })}
+          <mesh rotation-x={Math.PI / 2} position-z={-0.12}><cylinderGeometry args={[0.7, 0.7, 0.06, 48]} /><meshStandardMaterial color="#6d6f73" metalness={0.9} roughness={0.35} /></mesh>
+          <mesh rotation-x={Math.PI / 2} position-z={-0.08}><cylinderGeometry args={[0.36, 0.36, 0.08, 40]} /><meshStandardMaterial color="#2a2b2e" metalness={0.7} roughness={0.4} /></mesh>
           <group ref={dmg}>
             {marks.map(([a, l], i) => (
               <mesh key={i} position={[Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0.43]} rotation-z={a + Math.PI / 2}>
@@ -76,7 +80,7 @@ function Rim({ progress, finish = 'graphite', still = false }) {
           <group ref={tyre}>
             <mesh material={rub} scale={[1, 1, 1.25]}><torusGeometry args={[1.2, 0.28, 24, 72]} /></mesh>
             {Array.from({ length: 36 }, (_, i) => { const a = (i / 36) * Math.PI * 2; return (
-              <mesh key={i} material={rub} position={[Math.cos(a) * 1.47, Math.sin(a) * 1.47, 0]} rotation-z={a}><boxGeometry args={[0.07, 0.11, 0.5]} /></mesh>) })}
+              <mesh key={i} material={rub} position={[Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0]} rotation-z={a}><boxGeometry args={[0.04, 0.09, 0.56]} /></mesh>) })}
           </group>
         </group>
       </group>

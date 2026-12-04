@@ -65,7 +65,7 @@ function Clock({ progress, mob }) {
       })}
       {/* hands */}
       <group ref={hH} position-z={0.06}><mesh geometry={razor} scale={[1.05, 0.95, 1]}><meshStandardMaterial color="#e9e4da" metalness={1} roughness={0.18} /></mesh></group>
-      <group ref={hM} position-z={0.11}><mesh geometry={blade} scale={[1, 1.02, 1]}><meshStandardMaterial color={BRASS} metalness={1} roughness={0.2} /></mesh></group>
+      <group ref={hM} position-z={0.11}><mesh geometry={blade} scale={[1, 1.02, 1]}><meshStandardMaterial color="#e2bd7c" metalness={0.85} roughness={0.25} emissive="#3a2a10" /></mesh></group>
       <group ref={hS} position-z={0.16}>
         <mesh position-y={0.62}><boxGeometry args={[0.014, 1.6, 0.012]} /><meshStandardMaterial color="#d2453a" roughness={0.5} /></mesh>
       </group>
@@ -76,7 +76,7 @@ function Clock({ progress, mob }) {
 
 export default function TimeScene({ progress, active = true, mob = false }) {
   return (
-    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 0, 8.4], fov: 32 }} gl={{ antialias: true, alpha: true }}
+    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 0, 9.4], fov: 32 }} gl={{ antialias: true, alpha: true }}
       style={{ pointerEvents: 'none' }} eventSource={typeof document !== 'undefined' ? document.getElementById('root') : undefined} eventPrefix="client">
       <ambientLight intensity={0.25} />
       <directionalLight position={[3, 5, 6]} intensity={1.6} color="#fff1dc" />

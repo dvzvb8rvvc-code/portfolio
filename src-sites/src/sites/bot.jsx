@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion'
 import '../lib/base.css'
-import { Ribbon, tel } from '../lib/kit'
+import { tel, PORTFOLIO } from '../lib/kit'
 import { getConfig } from './bot/configs'
 
 /* ============================================================
@@ -36,7 +36,7 @@ const TH = {
     dark: true, page: '#0b1118', wall: 'radial-gradient(120% 80% at 20% 0%, #1b3045 0%, transparent 60%), radial-gradient(90% 70% at 100% 100%, #1d3a3a 0%, transparent 60%), #0f1a24', pat: doodles('rgba(255,255,255,0.05)'),
     head: 'rgba(23,31,41,0.9)', line: 'rgba(255,255,255,0.07)', title: '#fff', sub: '#8596a8', blue: '#6ab2f2',
     inBg: '#1e2c3a', outBg: '#2b5278', text: '#f1f5f9', inTime: '#7d8e9f', outTime: '#93b9e0', link: '#71b8f5',
-    btn: 'rgba(14,22,31,0.5)', btnText: '#fff', picked: 'rgba(82,140,200,0.9)',
+    btn: 'rgba(52,74,98,0.62)', btnText: '#fff', picked: 'rgba(82,140,200,0.9)',
     bar: 'rgba(23,31,41,0.96)', field: '#0e161f', fieldLine: 'rgba(255,255,255,0.08)', icon: '#7b8a99',
     kbBg: '#161e27', kbBtn: '#26313d', kbText: '#f1f5f9', pill: 'rgba(0,0,0,0.35)', sheet: '#1a232d', ph: '#5d6b79',
   },
@@ -60,12 +60,12 @@ const fmtD = s => { const d = fromIso(s); return `${WD[d.getDay()]}, ${d.getDate
 const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 const isoDow = d => ((d.getDay() + 6) % 7) + 1
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return (h >>> 0) }
-function slotsFor(s) {
+function slotsFor(s, who = '') {
   const d = fromIso(s), now = new Date(), [o, c] = C.work || [10, 20], out = []
   if (!(C.days || [1, 2, 3, 4, 5, 6, 7]).includes(isoDow(d))) return out
   for (let h = o; h < c; h++) {
     if (iso(d) === iso(now) && h <= now.getHours() + 1) continue
-    if (hash(SLUG + s + h) % 10 < 4) continue // ~40% «занято» — условно, для демо
+    if (hash(SLUG + s + h + who) % 10 < (who ? 5 : 4)) continue // ~40% «занято» — условно, для демо
     out.push(`${String(h).padStart(2, '0')}:00`)
   }
   return out
@@ -241,9 +241,9 @@ function Header({ t, typing, admin }) {
         <span className="ml-1">Чаты</span>
       </div>
       <div className="min-w-0 flex-1 text-center leading-tight" style={TG_FONT}>
-        <div className="truncate text-[16.5px] font-semibold" style={{ color: t.title }}>{admin ? 'Уведомления о записях' : C.name}</div>
+        <div className="truncate text-[16.5px] font-semibold" style={{ color: t.title }}>{admin ? 'Записи · ' + (C.short || C.name) : C.name}</div>
         <div className="h-[16px] text-[13px]" style={{ color: typing ? t.blue : t.sub }}>
-          {typing ? <span className="inline-flex items-center gap-1"><Dots />печатает</span> : admin ? 'бот → администратору' : 'бот'}
+          {typing ? <span className="inline-flex items-center gap-1"><Dots />печатает</span> : admin ? 'уведомления владельцу' : 'бот'}
         </div>
       </div>
       <div className="flex w-[88px] justify-end pr-1"><Avatar size={37} /></div>
@@ -400,7 +400,7 @@ function PushBanner({ n, onOpen }) {
 let uid = 0
 const MENU_ROWS = AUTO
   ? [['📅 Записаться', '📷 Фото-заявка'], ['🔧 Услуги', '📍 Адрес и часы'], ['💬 Администратор', '🗂 Мои записи']]
-  : [['📅 Записаться', '💅 Услуги и цены'], ['📍 Адрес и часы', '💬 Администратор'], ['🗂 Мои записи']]
+  : [['📅 Записаться', C.masters?.length ? '⚡ Кто свободен' : '⚡ Ближайшее время'], ['💅 Услуги и цены', '📍 Адрес и часы'], ['💬 Администратор', '🗂 Мои записи']]
 const CONTACT_ROWS = [['📱 Отправить мой номер']]
 
 function useBot() {
@@ -448,12 +448,12 @@ function useBot() {
     setStarted(true)
     userSay('/start')
     push({ kind: 'pill', text: 'Демо: запись никуда не отправляется' })
-    await say({ text: `👋 ${C.greeting}\n\n📍 **${C.address}**, ${C.city}\n🕘 ${C.hours}`, kb: [[{ t: '📅 Записаться', cb: 'book' }], [{ t: AUTO ? '🔧 Услуги' : '💅 Услуги и цены', cb: 'prices' }, { t: '📍 Как добраться', cb: 'addr' }]], sticky: true })
+    await say({ text: `👋 ${C.greeting}\n\n📍 **${C.address}**, ${C.city}\n🕘 ${C.hours}`, kb: [[{ t: '📅 Записаться', cb: 'book' }], [{ t: C.masters?.length ? '⚡ Кто свободен сегодня' : '⚡ Ближайшее свободное время', cb: 'free' }], ...(C.quick || []).map((q, i) => [{ t: q.t, cb: 'q:' + i }]), [{ t: AUTO ? '🔧 Услуги' : '💅 Услуги и цены', cb: 'prices' }, { t: '📍 Как добраться', cb: 'addr' }]], sticky: true })
     setRk(MENU_ROWS); setRkOpen(true)
   }
   const book = (intro = 'Выберите направление:') => {
     bk.current = {}; setExpect(null)
-    return say({ text: `📅 **Запись**\n${intro}`, kb: chunk(C.services.map((s, i) => ({ t: s.cat, cb: 'cat:' + i })), 2) })
+    return say({ text: `📅 **Запись**\n${intro}`, kb: [...chunk(C.services.map((s, i) => ({ t: s.cat, cb: 'cat:' + i })), 2), ...(C.quick || []).map((q, i) => [{ t: q.t, cb: 'q:' + i }]), [{ t: C.masters?.length ? '⚡ Кто свободен сегодня' : '⚡ Ближайшее свободное время', cb: 'free' }]] })
   }
   const cat = i => {
     const s = C.services[i]; bk.current.cat = i
@@ -461,18 +461,44 @@ function useBot() {
     return say({ text: `**${s.cat}**\n${lines}\n\nКакую услугу выбрать?`, kb: [...s.items.map((it, j) => [{ t: it.n, cb: `svc:${i}:${j}` }]), [{ t: '‹ Назад', cb: 'book' }]] })
   }
   const askDate = (text = 'Выберите день — показываю ближайшую неделю. ✕ — нет свободного времени.') => say({ text: `🗓 ${text}`, kb: calendarRows() })
-  const svc = (i, j) => {
-    bk.current.svc = C.services[i].items[j].n
-    if (AUTO) {
+  const svc = (i, j) => setSvc(C.services[i].items[j].n)
+  const setSvc = name => {
+    bk.current.svc = name
+    if (AUTO && !bk.current.car) {
       setExpect('car'); setInput('Volkswagen Passat B6, 2008')
       return say({ text: `🔧 ${bk.current.svc} — записал.\n\nНапишите **марку и модель** авто (и год, если знаете) — мастер подготовится заранее.` })
     }
+    if (bk.current.date && bk.current.time) return time(bk.current.time)
     if (C.masters?.length) return say({ text: 'К кому записать?', kb: [...chunk(C.masters.map(n => ({ t: n, cb: 'm:' + n })), 2), [{ t: 'Любой свободный мастер', cb: 'm:*' }]] })
     return askDate()
   }
+  const freeNow = () => {
+    bk.current = {}; setExpect(null)
+    const today = new Date(); let day = null
+    for (let i = 0; i < 7 && !day; i++) { const d = new Date(today); d.setDate(d.getDate() + i); if (slotsFor(iso(d)).length) day = iso(d) }
+    if (!day) return askDate()
+    const when = day === iso(today) ? 'сегодня' : fmtD(day)
+    if (C.masters?.length) {
+      const rows = C.masters.map(n => slotsFor(day, n).slice(0, 3).map(x => ({ t: `${n} · ${x}`, cb: `fm:${n}|${day}|${x}` }))).filter(r => r.length)
+      if (!rows.length) return askDate()
+      return say({ text: `⚡ **Кто свободен ${when}**
+Ближайшие окна каждого мастера — нажмите, и останется выбрать услугу.
+
+Демо: окна условные.`, kb: [...rows, [{ t: '🗓 Выбрать другой день', cb: 'redate' }]] })
+    }
+    return say({ text: `⚡ **Ближайшее свободное время — ${when}**
+Нажмите на время, и останется выбрать услугу.
+
+Демо: окна условные.`, kb: [...chunk(slotsFor(day).slice(0, 8).map(x => ({ t: x, cb: `fm:|${day}|${x}` })), 4), [{ t: '🗓 Другой день', cb: 'redate' }]] })
+  }
+  const freePick = v => {
+    const [m, d, x] = v.split('|')
+    bk.current = { master: m || null, date: d, time: x }
+    return say({ text: `Держу **${fmtD(d)}, ${x}**${m ? ' у мастера ' + m : ''}. Какую услугу?`, kb: chunk(C.services.map((s, i) => ({ t: s.cat, cb: 'cat:' + i })), 2) })
+  }
   const date = s => {
     bk.current.date = s
-    const sl = slotsFor(s)
+    const sl = slotsFor(s, bk.current.master || '')
     if (!sl.length) return askDate('На этот день свободного времени нет. Выберите другой:')
     return say({ text: `**${fmtD(s)}** — свободное время:\n\nДемо: окна условные. В настоящем боте — ваше реальное расписание.`, kb: [...chunk(sl.map(x => ({ t: x, cb: 't:' + x })), 4), [{ t: '‹ Другой день', cb: 'redate' }]] })
   }
@@ -484,7 +510,7 @@ function useBot() {
   }
   const summary = () => {
     const b = bk.current
-    return say({ text: `**Проверьте запись**\n${AUTO ? '🔧' : '💅'} ${b.svc}\n${b.master ? `👤 Мастер: ${b.master}\n` : ''}${b.car ? `🚗 ${b.car}\n` : ''}📅 ${fmtD(b.date)} в ${b.time}\n📞 ${b.name}, ${b.phone}\n📍 ${C.address}`, kb: [[{ t: '✅ Подтвердить', cb: 'ok' }, { t: '✏️ Изменить', cb: 'book' }]] })
+    return say({ text: `**Проверьте запись**\n${AUTO ? '🔧' : '💅'} ${b.svc}\n${b.master ? `👤 Мастер: ${b.master}\n` : ''}${b.car ? `🚗 ${b.car}\n` : ''}📅 ${fmtD(b.date)} в ${b.time}\n📞 ${b.name}, ${b.phone}\n${b.wish ? `💬 Пожелание: «${b.wish}»\n` : ''}📍 ${C.address}`, kb: [[{ t: '✅ Подтвердить', cb: 'ok' }, { t: '✏️ Изменить', cb: 'book' }], ...(b.wish ? [] : [[{ t: AUTO ? '💬 Комментарий для мастера' : '💬 Пожелание мастеру', cb: 'wish' }]])] })
   }
   const gotContact = async (name, phone, typed) => {
     bk.current.name = name; bk.current.phone = phone
@@ -497,9 +523,10 @@ function useBot() {
     setBookings(l => [...l, b])
     await say(
       { text: `✅ **Вы записаны!**\n${b.svc}${b.master ? ' · мастер ' + b.master : ''}\n📅 **${fmtD(b.date)}, ${b.time}**\n📍 ${C.address}, ${C.city}`, kb: bookingKb(b.id), sticky: true },
-      { text: '🔔 Напомню за 2 часа до визита. Планы поменялись — нажмите «Перенести», это пара секунд.' },
+      { text: '🔔 Напомню за 2 часа до визита. Планы поменялись — нажмите «Перенести», это пара секунд.', kb: [[{ t: '👀 Как выглядит напоминание', cb: 'remind' }]], sticky: true },
+      ...(C.bookingUrl ? [{ text: `Расписание ведётся в ${C.bookingName || 'онлайн-записи'} — бот может вести туда же, чтобы для администратора ничего не менялось.`, kb: [[{ t: `Открыть ${C.bookingName || 'онлайн-запись'}`, url: C.bookingUrl }]], sticky: true }] : []),
     )
-    notify({ text: `🆕 **Новая запись**\n${b.svc}${b.master ? '\nМастер: ' + b.master : ''}${b.car ? '\nАвто: ' + b.car : ''}\n📅 ${fmtD(b.date)}, ${b.time}\n👤 ${b.name}, ${b.phone}\nИсточник: Telegram-бот`, kb: [[{ t: '✅ Подтвердить', cb: 'aok:' + b.id }, { t: '📞 Позвонить', url: 'tel:' + tel(b.phone) }]] },
+    notify({ text: `🆕 **Новая запись**\n${b.svc}${b.master ? '\nМастер: ' + b.master : ''}${b.car ? '\nАвто: ' + b.car : ''}${b.wish ? '\n💬 «' + b.wish + '»' : ''}\n📅 ${fmtD(b.date)}, ${b.time}\n👤 ${b.name}, ${b.phone}\nИсточник: Telegram-бот`, kb: [[{ t: '✅ Подтвердить', cb: 'aok:' + b.id }, { t: '📞 Позвонить', url: 'tel:' + tel(b.phone) }]] },
       `Новая запись: ${b.svc}, ${fmtD(b.date)} в ${b.time}`)
   }
   const bookingKb = id => [[{ t: '🔁 Перенести', cb: 'rs:' + id }, { t: '✖️ Отменить', cb: 'cx:' + id }], [{ t: '📍 Как добраться', url: C.mapUrl }]]
@@ -562,6 +589,7 @@ function useBot() {
     if (/Администратор|^\/admin/.test(key)) return contact()
     if (/Мои записи|^\/my/.test(key)) return my()
     if (/Фото-заявка/.test(key)) return photo()
+    if (/свобод|Ближайшее/i.test(key)) return freeNow()
     if (/^\/start/.test(key)) return say({ text: `👋 ${C.greeting}`, kb: [[{ t: '📅 Записаться', cb: 'book' }]], sticky: true })
     return null
   }
@@ -576,6 +604,11 @@ function useBot() {
       case 'svc': return svc(+a, +b2)
       case 'm': bk.current.master = a === '*' ? null : a; return askDate()
       case 'redate': return askDate()
+      case 'free': return freeNow()
+      case 'fm': return freePick(cb.slice(3))
+      case 'q': { const q = C.quick[+a]; bk.current = {}; return say({ text: `${q.t.replace(/^\S+\s/, '')} — ${q.note || 'хорошо, подберём время.'}` }).then(() => setSvc(q.svc)) }
+      case 'wish': setExpect('wish'); setInput(AUTO ? 'Колёса в багажнике, комплект R16' : 'Чёлку не короче бровей, пожалуйста'); return say({ text: AUTO ? 'Напишите комментарий для мастера — он увидит его заранее.' : 'Напишите пожелание мастеру — он увидит его заранее, ещё до визита.' })
+      case 'remind': return remind()
       case 'd': return date(cb.slice(2))
       case 't': return time(cb.slice(2))
       case 'ok': return confirm()
@@ -596,13 +629,14 @@ function useBot() {
     act(b.cb)
   }
   const send = text => {
-    if (busy.current) return
+    if (busy.current) { setTimeout(() => send(text), 350); return }
     text = text.trim(); if (!text) return
     setInput('')
     const e = exp.current
     if (e === 'contact') { userSay(text); const ph = text.match(/\+?[\d\s()-]{7,}/); return gotContact(text.replace(ph?.[0] || '', '').replace(/[,;]/g, '').trim() || DEMO_NAME, ph ? ph[0].trim() : DEMO_PHONE, true) }
     userSay(text)
-    if (e === 'car') { bk.current.car = text; setExpect(null); return say({ text: `🚗 ${text} — принял.` }).then(() => askDate()) }
+    if (e === 'car') { bk.current.car = text; setExpect(null); return say({ text: `🚗 ${text} — принял.` }).then(() => bk.current.time ? time(bk.current.time) : askDate()) }
+    if (e === 'wish') { bk.current.wish = text; setExpect(null); return summary() }
     if (e === 'photoNote') {
       setExpect(null)
       notify({ kind: 'admin-photo', v: bk.current.photo, text: `📷 **Фото-заявка**\n«${text}»\nОтветьте клиенту прямо из этого чата — бот перешлёт.`, kb: [[{ t: '↩️ Ответить', cb: 'noop' }, { t: '📞 Позвонить', url: 'tel:' + tel(DEMO_PHONE) }]] }, `Фото-заявка: «${text.slice(0, 40)}»`)
@@ -616,7 +650,7 @@ function useBot() {
     if (route(text) === null) return say({ text: 'Я бот записи и лучше всего понимаю кнопки 🙂 Выберите действие в меню ниже или напишите администратору.', kb: [[{ t: '📅 Записаться', cb: 'book' }, { t: '💬 Администратор', cb: 'ask' }]] })
   }
   const pickRk = text => {
-    if (busy.current) return
+    if (busy.current) { setTimeout(() => pickRk(text), 350); return }
     if (text.startsWith('📱')) return gotContact(DEMO_NAME, DEMO_PHONE)
     userSay(text); route(text)
   }
@@ -756,10 +790,10 @@ const Cta = ({ className = '' }) => (
     Хочу такого бота
   </a>
 )
-function Seg({ value, onChange, badge, light }) {
+function Seg({ value, onChange, badge, light, short }) {
   return (
     <div className={'relative flex rounded-full p-1 text-[13.5px] font-semibold ' + (light ? 'bg-black/5' : 'bg-white/[.07]')}>
-      {[['client', 'Чат клиента'], ['admin', 'Чат владельца']].map(([k, l]) => (
+      {[['client', short ? 'Клиент' : 'Чат клиента'], ['admin', short ? 'Владелец' : 'Чат владельца']].map(([k, l]) => (
         <button key={k} type="button" onClick={() => onChange(k)} className={'relative z-10 flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors ' + (value === k ? 'text-black' : light ? 'text-black/60' : 'text-white/70')}>
           {value === k && <motion.span layoutId="seg" className="absolute inset-0 -z-10 rounded-full bg-white shadow" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
           {l}{k === 'admin' && badge > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e5484d] px-1 text-[11px] text-white">{badge}</span>}
@@ -814,6 +848,14 @@ function InfoSheet({ onClose, bot, theme, setTheme }) {
   )
 }
 
+function BotRibbon() {
+  return (
+    <div className="relative z-[70] bg-[#141d27] px-4 py-1.5 text-center text-[12px] font-semibold leading-snug text-white/75">
+      Демо-концепт Telegram-бота для «{C.name}» · запись не отправляется ·{' '}<a className="underline underline-offset-2" href={PORTFOLIO} target="_blank" rel="noopener">автор — Артём</a>
+    </div>
+  )
+}
+
 function App() {
   const bot = useBot()
   const [theme, setTheme] = useState(() => Q.get('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'))
@@ -842,7 +884,7 @@ function App() {
       <div className={UI + ' min-h-[100svh] bg-[#0b1118] text-white'}>
         {wide ? (
           <div className="flex min-h-[100svh] flex-col">
-            <Ribbon name={C.name} bg="#141d27" fg="rgba(255,255,255,.75)" />
+            <BotRibbon />
             <div className="pointer-events-none fixed inset-0 overflow-hidden">
               <div className="absolute -left-40 top-1/4 h-[520px] w-[520px] rounded-full opacity-30 blur-[120px]" style={{ background: C.accent }} />
               <div className="absolute -right-20 bottom-0 h-[460px] w-[460px] rounded-full bg-[#2aabee] opacity-20 blur-[120px]" />
@@ -876,9 +918,9 @@ function App() {
           </div>
         ) : (
           <div className="flex h-[100dvh] flex-col overflow-hidden">
-            <Ribbon name={C.name} bg="#141d27" fg="rgba(255,255,255,.75)" />
+            <BotRibbon />
             <div className="flex shrink-0 items-center justify-between gap-2 bg-[#0e151d] px-2.5 py-2">
-              <Seg value={mode} onChange={setMode} badge={unread} />
+              <Seg value={mode} onChange={setMode} badge={unread} short />
               <div className="flex items-center gap-1.5">
                 {hasBooking && <button type="button" onClick={() => { setMode('client'); bot.remind() }} aria-label="Показать напоминание" className="grid h-9 w-9 place-items-center rounded-full bg-white/[.08] text-[15px]">⏩</button>}
                 <button type="button" onClick={() => setInfo(true)} className="h-9 rounded-full bg-[#2aabee] px-3.5 text-[13.5px] font-semibold text-white">Хочу бота</button>

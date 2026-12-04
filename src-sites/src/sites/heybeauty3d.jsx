@@ -21,9 +21,9 @@ function lidTexture() {
   g.fillStyle = gr; g.fillRect(0, 0, 512, 512)
   g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 6
   g.beginPath(); g.arc(256, 256, 214, 0, Math.PI * 2); g.stroke()
-  g.fillStyle = '#ff4f86'; g.font = 'italic 400 190px "Instrument Serif", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillStyle = '#ff4f86'; g.font = 'italic 500 200px "Cormorant Garamond", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
   g.fillText('hey', 256, 236)
-  g.fillStyle = 'rgba(43,29,36,.55)'; g.font = '600 30px "Bricolage Grotesque", Arial, sans-serif'
+  g.fillStyle = 'rgba(43,29,36,.55)'; g.font = '600 30px Onest, Arial, sans-serif'
   g.fillText('BEAUTY · MINSK', 256, 350)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t
 }
@@ -33,7 +33,7 @@ function Compact({ mode, prog }) {
   const tex = useMemo(lidTexture, [])
   const pearl = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f6d3da', metalness: 0.55, roughness: 0.22 }), [])
   const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9c38f', metalness: 1, roughness: 0.25 }), [])
-  const mirror = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 0.04 }), [])
+  const mirror = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fbeef2', metalness: 0.25, roughness: 0.16 }), [])
   const top = useMemo(() => new THREE.MeshStandardMaterial({ map: tex, metalness: 0.35, roughness: 0.3 }), [tex])
   const panMats = useMemo(() => PANS.map(p => new THREE.MeshStandardMaterial({ color: p.c, roughness: 0.55, metalness: 0.05, emissive: p.c, emissiveIntensity: 0 })), [])
   const { pointer, size } = useThree()
@@ -58,7 +58,7 @@ function Compact({ mode, prog }) {
     st.current.ry += (ry - st.current.ry) * k
     st.current.rx += (rx - st.current.rx) * k
     if (lid.current) lid.current.rotation.x = -st.current.open * 1.95
-    if (root.current) { root.current.rotation.set(st.current.rx, st.current.ry, 0); root.current.position.y = Math.sin(t * 0.9) * 0.05 }
+    if (root.current) { root.current.rotation.set(st.current.rx, st.current.ry, 0); root.current.position.y = (mode === 'film' ? -0.65 : -0.3) + Math.sin(t * 0.9) * 0.05 }
     pans.current.forEach((m, i) => {
       if (!m) return
       m.position.y = 0.2 + lift[i] * 0.32
@@ -70,12 +70,12 @@ function Compact({ mode, prog }) {
     <group ref={root} scale={mob ? 0.82 : 1}>
       {/* base */}
       <mesh material={pearl} castShadow><cylinderGeometry args={[R, R * 0.98, 0.36, 48]} /></mesh>
-      <mesh material={gold} position={[0, 0.17, 0]}><torusGeometry args={[R - 0.02, 0.035, 10, 48]} /></mesh>
+      <mesh material={gold} position={[0, 0.17, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[R - 0.02, 0.035, 10, 48]} /></mesh>
       <mesh position={[0, 0.181, 0]} rotation-x={-Math.PI / 2}><circleGeometry args={[R - 0.07, 48]} /><meshStandardMaterial color="#f9e3e7" roughness={0.6} /></mesh>
       {PANS.map((p, i) => (
         <group key={i} position={[Math.cos(p.a) * 0.68, 0, Math.sin(p.a) * 0.68]}>
           <mesh ref={el => (pans.current[i] = el)} position={[0, 0.2, 0]} material={panMats[i]}><cylinderGeometry args={[0.5, 0.5, 0.06, 40]} /></mesh>
-          <mesh position={[0, 0.19, 0]} material={gold}><torusGeometry args={[0.52, 0.02, 8, 40]} /></mesh>
+          <mesh position={[0, 0.19, 0]} rotation-x={Math.PI / 2} material={gold}><torusGeometry args={[0.52, 0.02, 8, 40]} /></mesh>
         </group>
       ))}
       {/* hinge */}
@@ -95,7 +95,7 @@ function Compact({ mode, prog }) {
 
 export default function CompactScene({ mode = 'hero', prog, active = true }) {
   return (
-    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 1.2, 5.4], fov: 34 }} gl={{ antialias: true, alpha: true }}
+    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 1.1, 6.6], fov: 34 }} gl={{ antialias: true, alpha: true }}
       style={{ pointerEvents: 'none' }} eventSource={typeof document !== 'undefined' ? document.getElementById('root') : undefined} eventPrefix="client">
       <ambientLight intensity={0.5} />
       <directionalLight position={[3, 6, 4]} intensity={1.6} color="#fff4f0" />
@@ -106,6 +106,8 @@ export default function CompactScene({ mode = 'hero', prog, active = true }) {
         <Lightformer form="ring" intensity={2.2} position={[-4, 1.5, 3]} scale={2.2} color="#ffd0dc" />
         <Lightformer form="rect" intensity={1.4} position={[4, 0, -2]} rotation-y={-Math.PI / 2} scale={[6, 3, 1]} color="#ffe9c9" />
         <Lightformer form="circle" intensity={2} position={[0, -3, 4]} scale={3} color="#ff8fb0" />
+        <Lightformer form="rect" intensity={1.6} position={[0, 2, 9]} scale={[14, 8, 1]} color="#ffe6ec" />
+        <Lightformer form="ring" intensity={4} position={[1.5, 3, 7]} scale={1.6} color="#ffffff" />
       </Environment>
     </Canvas>
   )
