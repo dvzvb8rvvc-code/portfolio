@@ -1,0 +1,1 @@
+import{R as e}from"./react-three-fiber.esm-BhqpWno8.js";const o=()=>parseInt(e.replace(/\D+/g,"")),s=o();export{s as v};
