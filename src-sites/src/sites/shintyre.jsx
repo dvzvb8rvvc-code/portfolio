@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, Phone, Check, Plus, Star, MapPin, Clock, Send
 import '../lib/base.css'
 import { useSmooth, Ribbon, Reveal, useBooking, phoneFocus, CheckDraw, MapFrame, CallBar, tel, useLite, TG, PORTFOLIO } from '../lib/kit'
 
-const WheelScene = lazy(() => import('./shintyre3d'))
+import SkyScene from './shintyre-sky'
 
 const b = {
   slug: 'shintyre', name: 'Шинтайер', addr: 'ул. Ольшевского, 20/4', city: 'Минск', near: 'ост. «Транспортный», Фрунзенский р-н', phone: '+375 29 344-54-45',
@@ -36,7 +36,7 @@ function useMinskTime() {
 }
 
 /* ---------------- header ---------------- */
-const NAV = [['services', 'Услуги'], ['sos', 'Что с колесом?'], ['balance', 'Балансировка'], ['how', 'Как работаем'], ['reviews', 'Отзывы'], ['contact', 'Контакты']]
+const NAV = [['services', 'Услуги'], ['sos', 'Что с колесом?'], ['wash', 'Мойка 24/7'], ['how', 'Как работаем'], ['reviews', 'Отзывы'], ['contact', 'Контакты']]
 function Header({ active }) {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0e1013]/85 backdrop-blur-md">
@@ -60,13 +60,78 @@ function Header({ active }) {
   )
 }
 
+/* ---------------- 24h dial over the live scene ---------------- */
+function minskHour() {
+  try {
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Minsk', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
+    const h = +p.find(x => x.type === 'hour').value, m = +p.find(x => x.type === 'minute').value
+    return h + m / 60
+  } catch (e) { const d = new Date(); return d.getHours() + d.getMinutes() / 60 }
+}
+const MOODS = [
+  [0, 5, 'Ночь', 'Пробили колесо по дороге домой? Приезжайте — шиномонтаж работает.'],
+  [5, 9, 'Утро', 'Переобуться или подкачать колёса до работы.'],
+  [9, 17, 'День', 'Переобувка, ремонт проколов, правка дисков, грузовой шиномонтаж.'],
+  [17, 21, 'Вечер', 'После работы удобнее записаться заранее — онлайн или в боте.'],
+  [21, 24, 'Поздний вечер', 'Мойка самообслуживания и шиномонтаж открыты.'],
+]
+const fmtH = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
+function DayDial({ lite, inView }) {
+  const [h, setH] = useState(() => minskHour())
+  const [live, setLive] = useState(true)
+  const hourRef = useRef(h)
+  const ring = useRef(null)
+  useEffect(() => { hourRef.current = h }, [h])
+  useEffect(() => { if (!live) return; const id = setInterval(() => setH(minskHour()), 20000); return () => clearInterval(id) }, [live])
+  const setFrom = e => {
+    const r = ring.current.getBoundingClientRect()
+    let a = Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI
+    if (a < 0) a += 360
+    setLive(false); setH(Math.round((a / 360) * 24 * 4) / 4 % 24)
+  }
+  const down = e => {
+    e.preventDefault(); setFrom(e)
+    const mv = ev => setFrom(ev), up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up) }
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up)
+  }
+  const key = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); setLive(false); setH(v => (v + 0.5) % 24) } if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); setLive(false); setH(v => (v + 23.5) % 24) } }
+  const mood = MOODS.find(m => h >= m[0] && h < m[1]) || MOODS[0]
+  const ang = (h / 24) * 360
+  const kx = 50 + 42 * Math.sin(ang * Math.PI / 180), ky = 50 - 42 * Math.cos(ang * Math.PI / 180)
+  return (
+    <>
+      {!lite ? <SkyScene hourRef={hourRef} active={inView} /> : <div className="absolute inset-0 bg-gradient-to-b from-[#151b30] to-[#0e1013]" />}
+      <div className="absolute inset-x-3 bottom-3 flex items-end gap-3 md:inset-x-5 md:bottom-5">
+        <div className="relative h-[124px] w-[124px] shrink-0 md:h-[148px] md:w-[148px]">
+          <svg ref={ring} viewBox="0 0 100 100" className="h-full w-full cursor-pointer touch-none select-none rounded-full bg-[#0e1013]/80 backdrop-blur" onPointerDown={down}
+            role="slider" tabIndex={0} aria-label="Время суток" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.floor(h)} aria-valuetext={fmtH(h)} onKeyDown={key}>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="6" />
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#ffb11b" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(h / 24) * 2 * Math.PI * 42} ${2 * Math.PI * 42}`} transform="rotate(-90 50 50)" />
+            {Array.from({ length: 24 }).map((_, i) => { const a = i * 15 * Math.PI / 180; return <line key={i} x1={50 + 33 * Math.sin(a)} y1={50 - 33 * Math.cos(a)} x2={50 + (i % 6 ? 31 : 28) * Math.sin(a)} y2={50 - (i % 6 ? 31 : 28) * Math.cos(a)} stroke="rgba(255,255,255,.5)" strokeWidth={i % 6 ? 0.8 : 1.6} /> })}
+            {[[0, '0'], [6, '6'], [12, '12'], [18, '18']].map(([v, t]) => { const a = v * 15 * Math.PI / 180; return <text key={t} x={50 + 22 * Math.sin(a)} y={50 - 22 * Math.cos(a) + 2.5} textAnchor="middle" fontSize="7" fill="rgba(255,255,255,.6)" fontFamily="Oswald, sans-serif">{t}</text> })}
+            <circle cx={kx} cy={ky} r="7" fill="#fff" stroke="#ffb11b" strokeWidth="2.5" />
+            <text x="50" y="54" textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff" fontFamily="Oswald, sans-serif">{fmtH(h)}</text>
+          </svg>
+        </div>
+        <div className="min-w-0 flex-1 rounded-[18px] border border-white/10 bg-[#0e1013]/80 p-3.5 backdrop-blur md:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#4ade80]/15 px-2 py-1 text-[13px] font-bold text-[#86efac]"><span className="h-2 w-2 rounded-full bg-[#4ade80]" />Открыто</span>
+            <span className={`${D} text-[15px] font-semibold text-white/70`}>{mood[2]} · {fmtH(h)}</span>
+            {!live && <button type="button" onClick={() => { setLive(true); setH(minskHour()) }} className="ml-auto rounded-[8px] bg-white/10 px-2 py-1 text-[13px] font-semibold">Сейчас</button>}
+          </div>
+          <AnimatePresence mode="wait"><motion.p key={mood[2]} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-1.5 text-[15px] leading-[1.4] text-white/85">{mood[3]}</motion.p></AnimatePresence>
+          <p className="mt-1 text-[12px] text-white/45">{live ? 'Сцена по текущему времени в Минске · крутите круг' : 'Крутите круг — открыто в любой час'}</p>
+        </div>
+      </div>
+    </>
+  )
+}
+
 /* ---------------- hero ---------------- */
 function Hero() {
   const lite = useLite()
   const box = useRef(null)
   const inView = useInView(box, { margin: '100px' })
-  const [ready, setReady] = useState(false)
-  useEffect(() => { const t = setTimeout(() => setReady(true), 200); return () => clearTimeout(t) }, [])
   const now = useMinskTime()
   return (
     <section id="top" className="relative overflow-hidden px-4 pb-14 pt-8 md:px-8 md:pb-20 md:pt-12">
@@ -93,10 +158,9 @@ function Hero() {
           </motion.div>
           <p className="mt-3 flex items-center gap-1.5 text-[15px] text-white/55"><MapPin size={15} />{b.addr} · {b.near}</p>
         </div>
-        <div ref={box} className="relative -mx-4 h-[340px] sm:h-[420px] md:mx-0 lg:h-[580px]">
-          {ready && !lite && <Suspense fallback={null}><div className="absolute inset-0"><WheelScene active={inView} /></div></Suspense>}
-          {lite && <div className="absolute inset-0 grid place-items-center"><svg viewBox="0 0 200 200" className="h-64 w-64 animate-[spin_4s_linear_infinite]"><circle cx="100" cy="100" r="92" fill="#1c1d20" /><circle cx="100" cy="100" r="60" fill="#c9cdd2" /><circle cx="100" cy="100" r="14" fill="#2a2d33" /></svg></div>}
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, ...SPR }} className="absolute bottom-4 left-4 rounded-[16px] border border-white/10 bg-[#171a1f]/90 px-4 py-3 backdrop-blur md:bottom-8 md:left-auto md:right-0">
+        <div ref={box} className="relative -mx-4 h-[460px] overflow-hidden sm:mx-0 sm:h-[480px] sm:rounded-[28px] lg:h-[580px]">
+          <DayDial lite={lite} inView={inView} />
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, ...SPR }} className="absolute right-3 top-3 rounded-[16px] border border-white/10 bg-[#171a1f]/85 px-3 py-2 backdrop-blur md:right-5 md:top-5">
             <div className="flex items-center gap-3">
               <span className={`${D} text-[44px] font-bold leading-none text-[#ffb11b]`}>{b.rating}</span>
               <span className="text-[14px] leading-tight text-white/70"><span className="block font-semibold text-white">{b.marks} оценок · {b.rev} отзывов</span>Яндекс Карты</span>
@@ -192,164 +256,23 @@ function SosHelper() {
   )
 }
 
-/* ---------------- balancing machine game ---------------- */
-const wrapD = a => ((a % 360) + 540) % 360 - 180
-const round5 = g => Math.round(g / 5) * 5
-const rnd = () => ({ a: Math.random() * 360, m: 25 + Math.round(Math.random() * 4) * 5 })
-function residual(heavy, ws) {
-  let x = heavy.m * Math.cos(heavy.a * Math.PI / 180), y = heavy.m * Math.sin(heavy.a * Math.PI / 180)
-  ws.forEach(w => { x += w.m * Math.cos(w.a * Math.PI / 180); y += w.m * Math.sin(w.a * Math.PI / 180) })
-  const m = Math.hypot(x, y)
-  return { m, a: Math.atan2(y, x) * 180 / Math.PI }
-}
-const pt = (a, r) => [150 + r * Math.sin(a * Math.PI / 180), 150 - r * Math.cos(a * Math.PI / 180)]
-function WheelSvg({ rot, ws, shake, onDown }) {
-  const lugs = [0, 72, 144, 216, 288]
+/* ---------------- wash ---------------- */
+function Wash() {
   return (
-    <motion.svg viewBox="0 0 300 300" className="h-full w-full cursor-grab touch-none select-none active:cursor-grabbing" onPointerDown={onDown}
-      animate={shake ? { x: [0, -shake, shake, -shake * 0.6, 0], y: [0, shake * 0.5, -shake * 0.5, 0] } : { x: 0, y: 0 }} transition={shake ? { duration: 0.12, repeat: Infinity } : { duration: 0.2 }}
-      role="img" aria-label="Колесо на балансировочном станке">
-      <defs>
-        <radialGradient id="st-rim" cx="40%" cy="35%"><stop offset="0" stopColor="#f4f6f8" /><stop offset=".6" stopColor="#b8bec6" /><stop offset="1" stopColor="#7d848d" /></radialGradient>
-      </defs>
-      <g transform={`rotate(${rot} 150 150)`}>
-        <circle cx="150" cy="150" r="140" fill="#2a2c31" stroke="#3a3d44" strokeWidth="2" />
-        <circle cx="150" cy="150" r="112" fill="none" stroke="#1c1d21" strokeWidth="14" />
-        {Array.from({ length: 48 }).map((_, i) => { const [x1, y1] = pt(i * 7.5, 128), [x2, y2] = pt(i * 7.5 + 3, 139); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#17181b" strokeWidth="5" strokeLinecap="round" /> })}
-        <circle cx="150" cy="150" r="100" fill="url(#st-rim)" />
-        <circle cx="150" cy="150" r="92" fill="#2a2d33" />
-        {lugs.map(a => <path key={a} d={`M150 150 L${pt(a - 9, 90).join(' ')} L${pt(a + 9, 90).join(' ')} Z`} fill="url(#st-rim)" />)}
-        <circle cx="150" cy="150" r="26" fill="url(#st-rim)" stroke="#6b7179" />
-        <circle cx="150" cy="150" r="8" fill="#2a2d33" />
-        <circle cx={pt(36, 84)[0]} cy={pt(36, 84)[1]} r="4" fill="#111" />
-        {ws.map((w, i) => { const [x, y] = pt(w.a, 95); return <motion.rect key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} x={x - 9} y={y - 4} width="18" height="8" rx="2" fill="#e5e7eb" stroke="#0e1013" transform={`rotate(${w.a} ${x} ${y})`} /> })}
-      </g>
-      <path d="M150 2 l9 14 h-18 Z" fill="#ffb11b" />
-      <line x1="150" y1="16" x2="150" y2="62" stroke="#ffb11b" strokeWidth="2" strokeDasharray="3 4" opacity=".8" />
-    </motion.svg>
-  )
-}
-function Balancer() {
-  const [heavy, setHeavy] = useState(rnd)
-  const [ws, setWs] = useState([])
-  const [rot, setRot] = useState(0)
-  const [phase, setPhase] = useState('idle') // idle | spin | measured
-  const drag = useRef(null), svgBox = useRef(null)
-  const res = residual(heavy, ws)
-  const grams = round5(res.m) <= 0 || res.m < 5 ? 0 : round5(res.m)
-  const target = res.a + 180
-  // convert vector angle (math, ccw from +x) into wheel-local clockwise-from-top
-  const targetLocal = 90 - target
-  const err = wrapD(-rot - targetLocal)
-  const aligned = Math.abs(err) < 7
-  const measured = phase === 'measured'
-  const done = measured && grams === 0
-  const spin = () => {
-    if (phase === 'spin') return
-    setPhase('spin')
-    const start = performance.now(), from = rot, add = 720 + Math.random() * 360
-    const step = t => {
-      const p = Math.min(1, (t - start) / 1800), e = 1 - Math.pow(1 - p, 3)
-      setRot(from + add * e)
-      if (p < 1) requestAnimationFrame(step); else setPhase('measured')
-    }
-    requestAnimationFrame(step)
-  }
-  const place = () => {
-    if (!measured || grams === 0) return
-    // weight goes to the 12 o'clock position, in local coords
-    const local = -rot
-    const math = 90 - local
-    setWs(w => [...w, { a: math, m: grams, local }])
-    setPhase('idle')
-  }
-  const reset = () => { setHeavy(rnd()); setWs([]); setPhase('idle') }
-  const angleAt = e => { const r = svgBox.current.getBoundingClientRect(); return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI }
-  const onDown = e => {
-    if (phase === 'spin') return
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    drag.current = { a: angleAt(e), rot }
-    const move = ev => { if (!drag.current) return; setRot(drag.current.rot + wrapD(angleAt(ev) - drag.current.a)) }
-    const up = () => { drag.current = null; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-  }
-  const nudge = d => phase !== 'spin' && setRot(r => r + d)
-  const onKey = e => { if (e.key === 'ArrowLeft') { e.preventDefault(); nudge(-4) } if (e.key === 'ArrowRight') { e.preventDefault(); nudge(4) } }
-  const shake = phase === 'spin' ? Math.min(7, res.m / 6) : 0
-  const disp = phase === 'measured' ? String(grams).padStart(2, '0') : phase === 'spin' ? '··' : '--'
-  // weights stored with math angle; draw in local
-  const wsLocal = ws.map(w => ({ a: w.local, m: w.m }))
-  let hint = 'Нажмите «Пуск» — станок раскрутит колесо и покажет дисбаланс.'
-  if (phase === 'spin') hint = 'Крутим… чувствуете вибрацию?'
-  if (measured && grams > 0) hint = aligned ? 'Точка на 12 часах — ставьте грузик.' : 'Поворачивайте колесо (пальцем или стрелками), пока индикатор не загорится зелёным.'
-  if (done) hint = 'Ноль. Колесо сбалансировано — так это выглядит и на настоящем станке.'
-  return (
-    <section id="balance" className="scroll-mt-16 px-4 py-20 md:px-8 md:py-28">
-      <div className="mx-auto max-w-[1320px]">
-        <div className="grid gap-10 lg:grid-cols-[1fr_1.05fr] lg:items-center">
-          <div>
-            <p className={`${D} text-[15px] font-medium tracking-[0.18em] text-[#ffb11b]`}>Попробуйте сами</p>
-            <h2 className={`${D} mt-2 text-[clamp(40px,5.6vw,84px)] font-bold leading-[0.9]`}>Отбалансируйте колесо</h2>
-            <p className="mt-4 max-w-[520px] text-[17px] leading-[1.5] text-white/65">Так работает балансировочный станок: раскручивает колесо, находит лёгкую сторону и показывает, сколько грамм и куда поставить. Попробуйте добиться нуля.</p>
-            <ol className="mt-6 space-y-2 text-[16px] text-white/80">
-              {['«Пуск» — станок покажет граммы', 'Поверните колесо до зелёного индикатора', '«Поставить грузик» и снова «Пуск»'].map((t, i) => <li key={t} className="flex items-center gap-3"><span className={`${D} grid h-8 w-8 place-items-center rounded-[8px] bg-white/10 text-[15px] font-bold`}>{i + 1}</span>{t}</li>)}
-            </ol>
-            <p className="mt-6 text-[15px] text-white/50">По отзывам, здесь точно балансируют и затягивают колёса динамометрическим ключом.</p>
-          </div>
-          <div className="rounded-[28px] border border-white/10 bg-[#171a1f] p-4 shadow-[0_40px_80px_-40px_rgba(0,0,0,.8)] md:p-6" onKeyDown={onKey}>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-3">
-              <div className="rounded-[14px] bg-[#0b0c0e] p-3 text-center">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/40">грамм</p>
-                <p className={`${D} text-[52px] font-bold leading-none tabular-nums md:text-[64px] ${done ? 'text-[#4ade80]' : 'text-[#ffb11b]'}`} style={{ textShadow: '0 0 18px currentColor' }} aria-live="polite">{disp}</p>
-              </div>
-              <div className="flex flex-col items-center justify-center gap-1.5 px-1">
-                {[0, 1, 2].map(i => <span key={i} className={`h-2.5 w-8 rounded-full transition-colors ${measured && grams > 0 ? (aligned ? 'bg-[#4ade80] shadow-[0_0_10px_#4ade80]' : (Math.abs(err) < 7 + (2 - i) * 25 ? 'bg-[#ffb11b]' : 'bg-white/10')) : done ? 'bg-[#4ade80]' : 'bg-white/10'}`} />)}
-              </div>
-              <div className="rounded-[14px] bg-[#0b0c0e] p-3 text-center">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/40">позиция</p>
-                <p className={`${D} text-[40px] font-bold leading-[1.3] md:text-[48px] ${aligned && measured && grams > 0 ? 'text-[#4ade80]' : 'text-white/80'}`}>
-                  {!measured || done ? (done ? 'OK' : '—') : aligned ? '12:00' : err > 0 ? '↻' : '↺'}
-                </p>
-              </div>
-            </div>
-            <div ref={svgBox} className="mx-auto my-5 aspect-square w-full max-w-[340px]"><WheelSvg rot={rot} ws={wsLocal} shake={shake} onDown={onDown} /></div>
-            <p className="min-h-[48px] text-center text-[16px] text-white/75" role="status">{hint}</p>
-            <div className="mt-4 grid grid-cols-[auto_1fr_auto] gap-2">
-              <button type="button" aria-label="Повернуть против часовой" onClick={() => nudge(-6)} className="grid h-14 w-14 place-items-center rounded-[14px] bg-white/10 hover:bg-white/15"><RotateCcw size={20} /></button>
-              {done
-                ? <a href="#book" data-svc="Балансировка" className="flex h-14 items-center justify-center gap-2 rounded-[14px] bg-[#4ade80] text-[16px] font-bold text-[#0e1013]">Записаться на балансировку <ArrowRight size={17} /></a>
-                : measured && grams > 0
-                  ? <button type="button" onClick={place} disabled={!aligned} className="h-14 rounded-[14px] bg-[#ffb11b] text-[16px] font-bold text-[#0e1013] transition-opacity disabled:opacity-40">Поставить грузик {grams} г</button>
-                  : <button type="button" onClick={spin} disabled={phase === 'spin'} className="flex h-14 items-center justify-center gap-2 rounded-[14px] bg-[#ffb11b] text-[16px] font-bold text-[#0e1013] disabled:opacity-50"><Play size={17} fill="currentColor" />Пуск</button>}
-              <button type="button" aria-label="Повернуть по часовой" onClick={() => nudge(6)} className="grid h-14 w-14 place-items-center rounded-[14px] bg-white/10 hover:bg-white/15"><RotateCw size={20} /></button>
-            </div>
-            <button type="button" onClick={reset} className="mx-auto mt-3 block text-[14px] font-semibold text-white/50 underline underline-offset-4">Другое колесо</button>
-          </div>
-        </div>
+    <section id="wash" className="scroll-mt-16 px-4 py-20 md:px-8 md:py-28">
+      <div className="mx-auto grid max-w-[1320px] gap-4 md:grid-cols-3">
+        <Reveal className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#16324a] to-[#0f1a26] p-7 md:col-span-2 md:p-10">
+          <Droplets size={34} className="text-[#7cc8f2]" strokeWidth={1.6} />
+          <h2 className={`${D} mt-5 text-[clamp(40px,5.4vw,80px)] font-bold leading-[0.9]`}>Мойка самообслуживания <span className="text-[#7cc8f2]">24/7</span></h2>
+          <p className="mt-4 max-w-[560px] text-[17px] leading-[1.5] text-white/70">Помыть машину после переобувки или ночью по дороге домой — без записи и без ожидания администратора. Приезжайте в любое время.</p>
+        </Reveal>
+        <Reveal delay={0.06} className="flex flex-col justify-between rounded-[24px] border border-white/10 bg-[#171a1f] p-7">
+          <p className="text-[15px] font-semibold text-[#ffb11b]">Удобно совместить</p>
+          <p className="mt-3 text-[22px] font-bold leading-[1.25]">Переобулись — и сразу помыли колёса и кузов на соседнем посту.</p>
+          <a href="#book" data-svc="Шиномонтаж" className="mt-6 inline-flex h-12 w-fit items-center gap-2 rounded-[12px] bg-[#ffb11b] px-5 text-[15px] font-bold text-[#0e1013]">Записаться на шиномонтаж <ArrowRight size={16} /></a>
+        </Reveal>
       </div>
     </section>
-  )
-}
-
-/* ---------------- 24h band (kinetic) ---------------- */
-const SKY = ['#0e1013', '#0e1013', '#1b1830', '#4a2f45', '#c86b3c', '#e9b46a', '#9cc3d9', '#7fb0cf', '#d9894a', '#3a2440', '#0e1013']
-function Hours() {
-  const ref = useRef(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
-  const [h, setH] = useState(0)
-  useMotionValueEvent(scrollYProgress, 'change', v => setH(Math.min(23, Math.floor(v * 24))))
-  const bg = useTransform(scrollYProgress, SKY.map((_, i) => i / (SKY.length - 1)), SKY)
-  const light = h >= 9 && h <= 16
-  return (
-    <motion.section ref={ref} aria-label="Работаем круглосуточно" className="relative h-[220vh]" style={{ background: bg }}>
-      <div className={`sticky top-0 flex h-[100svh] flex-col items-center justify-center overflow-hidden px-4 text-center transition-colors duration-500 ${light ? 'text-[#0e1013]' : 'text-[#f2efe8]'}`}>
-        <p className="text-[16px] font-semibold opacity-70">Сколько бы ни было на часах</p>
-        <p className={`${D} mt-2 text-[clamp(120px,26vw,380px)] font-bold leading-[0.85] tabular-nums tracking-[-0.02em]`}>{String(h).padStart(2, '0')}:00</p>
-        <p className={`${D} mt-4 text-[clamp(28px,4vw,56px)] font-bold`}>— <span className={light ? 'text-[#0e1013]' : 'text-[#ffb11b]'}>открыто</span></p>
-        <div className="mt-8 flex h-2 w-full max-w-[640px] gap-[2px]">{Array.from({ length: 24 }).map((_, i) => <span key={i} className={`flex-1 rounded-full transition-colors ${i <= h ? (light ? 'bg-[#0e1013]' : 'bg-[#ffb11b]') : light ? 'bg-black/15' : 'bg-white/15'}`} />)}</div>
-        <p className="mt-6 max-w-[460px] text-[16px] opacity-70">Шиномонтаж и мойка самообслуживания работают круглосуточно. Ночью перед выездом лучше позвонить.</p>
-      </div>
-    </motion.section>
   )
 }
 
@@ -596,7 +519,7 @@ function Contact() {
 
 function App() {
   useSmooth()
-  const active = useSpy(['services', 'sos', 'balance', 'bot', 'how', 'reviews', 'faq', 'book', 'contact'])
+  const active = useSpy(['services', 'sos', 'wash', 'bot', 'how', 'reviews', 'faq', 'book', 'contact'])
   return (
     <MotionConfig reducedMotion="user">
       <div className={`relative overflow-x-clip ${F}`} style={{ background: NIGHT, color: TXT }}>
@@ -606,8 +529,7 @@ function App() {
           <Hero />
           <Services />
           <SosHelper />
-          <Balancer />
-          <Hours />
+          <Wash />
           <Bot />
           <How />
           <Reviews />

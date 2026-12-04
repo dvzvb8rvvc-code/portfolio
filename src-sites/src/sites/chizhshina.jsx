@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { motion, useInView, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUpRight, Phone, MapPin, Clock, Star, Plus, Minus, Check, Send, Bell, MessageCircle, Lightbulb, RotateCcw } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Phone, MapPin, Clock, Star, Plus, Minus, Check, Send, Bell, MessageCircle, RotateCcw } from 'lucide-react'
 import '../lib/base.css'
 import { useSmooth, Ribbon, Reveal, useBooking, phoneFocus, CheckDraw, MapFrame, CallBar, tel, useLite, useIsMobile, IG } from '../lib/kit'
 
@@ -75,44 +75,55 @@ function Board() {
 }
 
 /* ---------------- hero + balancing toy ---------------- */
-const HEAVY = 2.2 // rad
-function LiteWheel({ deg }) {
+function LiteTread({ mm }) {
+  const h = mm * 9
   return (
-    <svg viewBox="0 0 300 300" className="absolute inset-0 m-auto h-full w-full max-w-[360px]" aria-hidden="true">
-      <circle cx="150" cy="150" r="120" fill="#17181a" /><circle cx="150" cy="150" r="78" fill="#9aa0a8" /><circle cx="150" cy="150" r="16" fill="#2a2c30" />
-      {[0, 1, 2, 3, 4].map(i => { const a = i / 5 * 6.283 + 0.3; return <line key={i} x1="150" y1="150" x2={150 + Math.cos(a) * 70} y2={150 + Math.sin(a) * 70} stroke="#d6dbe1" strokeWidth="12" strokeLinecap="round" /> })}
-      <rect x={150 + Math.cos(deg * Math.PI / 180) * 72 - 5} y={150 - Math.sin(deg * Math.PI / 180) * 72 - 10} width="10" height="20" fill={Y} />
+    <svg viewBox="0 0 320 220" className="absolute inset-0 m-auto h-full w-full max-w-[420px]" aria-hidden="true">
+      <rect x="20" y="150" width="280" height="40" fill="#141517" />
+      {[30, 95, 160, 225].map((x, i) => <rect key={i} x={x} y={150 - h} width="50" height={h} fill="#1b1c1f" />)}
+      {[80, 145, 210].map(x => <rect key={x} x={x + 3} y={150 - 14} width="9" height="14" fill="#2a2b2f" />)}
+      <rect x="152" y={20} width="6" height={130 - 20} fill="#d8dde3" /><rect x="110" y={150 - h - 8} width="90" height="8" fill="#d8dde3" />
+      <circle cx="155" cy="30" r="24" fill={Y} />
     </svg>
   )
 }
-function Balancer({ lite, mob }) {
+function treadAdvice(mm, winter) {
+  if (mm <= 1.6) return { c: '#ff7a6b', t: 'Пора менять', d: 'Протектор стёрт до индикаторов износа — 1,6 мм и меньше. По ПДД ездить на таких шинах нельзя.' }
+  if (winter && mm < 4) return { c: '#ff7a6b', t: 'Для зимы мало', d: 'Производители зимних шин обычно советуют не меньше 4 мм — иначе резина хуже держит на снегу и в каше.' }
+  if (mm < 3) return { c: Y, t: 'Скоро замена', d: 'Протектора осталось немного: на мокрой дороге сцепление заметно хуже. Покажите шины мастеру.' }
+  if (mm < 6) return { c: Y, t: 'Пока можно ездить', d: 'Но шины уже поработали. Проверяйте износ каждый сезон — и смотрите, равномерно ли он идёт.' }
+  return { c: '#6ee7a0', t: 'Протектор в порядке', d: 'Глубины достаточно. Неравномерный износ — повод проверить давление и балансировку.' }
+}
+function TreadGauge({ lite, mob }) {
   const ref = useRef(null)
   const near = useInView(ref, { margin: '150px 0px' })
-  const [deg, setDeg] = useState(140)
-  const [hint, setHint] = useState(false)
-  const weight = useRef(140 * Math.PI / 180), hintRef = useRef(false), wob = useRef(1)
-  const rad = deg * Math.PI / 180
-  const res = Math.hypot(Math.cos(HEAVY) + Math.cos(rad), Math.sin(HEAVY) + Math.sin(rad)) / 2
-  const pct = Math.round(res * 100)
-  const ok = pct <= 8
-  const set = v => { setDeg(v); weight.current = v * Math.PI / 180 }
+  const [mm, setMm] = useState(7)
+  const [winter, setWinter] = useState(true)
+  const depth = useRef(7)
+  const a = treadAdvice(mm, winter)
+  const set = v => { setMm(v); depth.current = v }
   return (
     <div ref={ref} className="rounded-2xl border p-4 md:p-5" style={{ borderColor: LINE, background: PANEL }}>
-      <div className="relative h-[260px] md:h-[360px]">
-        {lite ? <LiteWheel deg={deg} /> : near && <Suspense fallback={<LiteWheel deg={deg} />}><Scene heavy={HEAVY} weight={weight} hint={hintRef} wob={wob} active={near} scale={mob ? 0.85 : 1} /></Suspense>}
-        <span className={`${MONO} absolute left-1 top-1 rounded bg-black/60 px-2 py-1 text-[12px] uppercase tracking-[.14em] text-white/70`}>Попробуйте: балансировка</span>
+      <div className="relative h-[250px] md:h-[330px]">
+        {lite ? <LiteTread mm={mm} /> : near && <Suspense fallback={<LiteTread mm={mm} />}><Scene depth={depth} active={near} scale={mob ? 0.8 : 1} /></Suspense>}
+        <span className={`${MONO} absolute left-1 top-1 rounded bg-black/60 px-2 py-1 text-[12px] uppercase tracking-[.14em] text-white/70`}>Глубиномер протектора</span>
+        <span className={`${DISP} absolute right-2 top-1 text-[44px] font-bold leading-none tabular-nums`} style={{ color: a.c }} aria-hidden="true">{mm.toFixed(1).replace('.', ',')}<span className="ml-1 text-[18px] text-white/60">мм</span></span>
       </div>
       <div className="mt-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor="cz-w" className="text-[16px] font-semibold">Куда поставить грузик: <span className={MONO} style={{ color: Y }}>{deg}°</span></label>
-          <span className={`${MONO} text-[14px] font-bold`} style={{ color: ok ? '#6ee7a0' : pct > 50 ? '#ff7a6b' : Y }}>{ok ? 'ВИБРАЦИИ НЕТ' : `ВИБРАЦИЯ ${pct}%`}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label htmlFor="cz-mm" className="text-[16px] font-semibold">Сколько осталось протектора?</label>
+          <div className="flex rounded-md border border-white/15 p-0.5" role="group" aria-label="Тип шин">
+            {[['Зимние', true], ['Летние', false]].map(([t, w]) => <button key={t} type="button" aria-pressed={winter === w} onClick={() => setWinter(w)} className={`h-9 rounded px-3 text-[14px] font-bold ${winter === w ? 'bg-[#ffd21f] text-black' : 'text-white/70 hover:text-white'}`}>{t}</button>)}
+          </div>
         </div>
-        <input id="cz-w" type="range" min="0" max="359" value={deg} onChange={e => set(+e.target.value)} className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full accent-[#ffd21f]" style={{ background: 'rgba(255,255,255,.14)' }} />
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><motion.div className="h-full rounded-full" animate={{ width: `${Math.max(3, pct)}%`, background: ok ? '#6ee7a0' : pct > 50 ? '#ff7a6b' : Y }} transition={{ type: 'spring', stiffness: 160, damping: 22 }} /></div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[15px] text-white/65">
-          <span>{ok ? 'Точно напротив тяжёлого места — колесо крутится ровно.' : 'Найдите положение, где колесо перестанет бить.'}</span>
-          <button type="button" onClick={() => { setHint(h => !h); hintRef.current = !hintRef.current }} className="inline-flex h-10 items-center gap-1.5 rounded-md border border-white/15 px-3 font-semibold text-white hover:border-white/50"><Lightbulb size={16} />{hint ? 'Скрыть метку' : 'Подсказка'}</button>
+        <input id="cz-mm" type="range" min="1" max="9" step="0.1" value={mm} onChange={e => set(+e.target.value)} aria-valuetext={mm.toFixed(1) + ' мм'} className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full accent-[#ffd21f]" style={{ background: 'linear-gradient(90deg, #ff7a6b 0 8%, #ffd21f 8% 62%, #6ee7a0 62%)' }} />
+        <div className={`${MONO} relative mt-1 h-4 text-[12px] text-white/45`} aria-hidden="true"><span className="absolute left-0">1 мм</span><span className="absolute left-[7.5%] -translate-x-1/2 pl-6">1,6</span><span className="absolute left-[37.5%] -translate-x-1/2">4</span><span className="absolute left-[62.5%] -translate-x-1/2">6</span><span className="absolute right-0">9</span></div>
+        <div className="mt-3 rounded-lg border p-4" style={{ borderColor: a.c + '66' }} aria-live="polite">
+          <p className="text-[17px] font-bold" style={{ color: a.c }}>{a.t}</p>
+          <p className="mt-1 text-[15px] leading-relaxed text-white/70">{a.d}</p>
+          <button type="button" onClick={() => pick(['Не знаю — посмотрите на месте'])} className="mt-3 inline-flex h-10 items-center gap-1.5 text-[15px] font-bold underline decoration-[#ffd21f] underline-offset-4">Записаться на осмотр шин <ArrowRight size={15} /></button>
         </div>
+        <p className="mt-2 text-[13px] text-white/45">Нет глубиномера? Сравните протектор с индикаторами износа в канавках — или покажите шины мастеру.</p>
       </div>
     </div>
   )
@@ -139,7 +150,7 @@ function Hero({ lite }) {
             </div>
             <p className="mt-4 text-[15px] text-white/55">Работаем до 20:00 · можно и без записи, но по записи — без очереди</p>
           </div>
-          <Balancer lite={lite} mob={mob} />
+          <TreadGauge lite={lite} mob={mob} />
         </div>
       </div>
     </section>
