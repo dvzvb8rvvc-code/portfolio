@@ -14,11 +14,28 @@ const Q = new URLSearchParams(location.search)
 const SLUG = Q.get('b') || 'demo'
 const C = getConfig(SLUG)
 const AUTO = C.kind === 'auto'
+const PET = C.kind === 'pet', STUDIO = C.kind === 'studio', FIT = C.kind === 'fitness', WASH = C.kind === 'wash'
+/* Профили ниш: подписи, примеры ввода, тексты «как работает». kind из конфига; неизвестный → beauty */
+const KINDS = {
+  beauty: { ico: '💅', svcBtn: '💅 Услуги и цены', svcCmd: 'Услуги и цены', who: 'Мастер', anyWho: 'Любой свободный мастер', whoAsk: 'К кому записать?', name: 'Анна', wishBtn: '💬 Пожелание мастеру', wish: 'Чёлку не короче бровей, пожалуйста', ask: 'Можно прийти со своим дизайном?',
+    info: 'выберите услугу, мастера и свободное время.', how: 'услуга → мастер → день → свободное время. Без звонков и переписки в директе.' },
+  auto: { ico: '🔧', svcBtn: '🔧 Услуги', svcCmd: 'Услуги', who: 'Мастер', anyWho: 'Любой свободный мастер', whoAsk: 'К кому записать?', name: 'Сергей', wishBtn: '💬 Комментарий для мастера', wish: 'Колёса в багажнике, комплект R16', ask: 'Можно приехать без записи?',
+    info: 'выберите услугу, укажите авто и удобное время. Можно прислать фото повреждения.', how: 'услуга → марка авто → день → свободное время. Без звонков в разгар работы.' },
+  wash: { ico: '🧽', svcBtn: '🧽 Услуги и цены', svcCmd: 'Услуги и цены', who: 'Мастер', anyWho: 'Любой свободный мастер', whoAsk: 'К кому записать?', name: 'Сергей', wishBtn: '💬 Комментарий', wish: 'Особое внимание дискам и аркам', ask: 'Сколько по времени займёт комплексная уборка?',
+    info: 'выберите мойку и свободный слот — без звонков и очереди на мойке.', how: 'вид мойки → день → свободный слот. Без звонков и очереди у ворот.' },
+  pet: { ico: '🐾', svcBtn: '🐾 Услуги и цены', svcCmd: 'Услуги и цены', who: 'Грумер', anyWho: 'Любой свободный грумер', whoAsk: 'К какому грумеру записать?', name: 'Анна', wishBtn: '💬 Об особенностях питомца', wish: 'Боится фена, шерсть на ушах спутана', ask: 'Можно остаться рядом с собакой?',
+    info: 'кто питомец и какая порода → услуга → грумер → время. Цену по породе подтвердит мастер.', how: 'питомец и порода → услуга → грумер → время. Цену по породе подтверждает мастер.' },
+  studio: { ico: '📸', svcBtn: '📸 Залы и цены', svcCmd: 'Залы и цены', who: 'Администратор', anyWho: '', whoAsk: '', name: 'Анна', wishBtn: '💬 Комментарий к брони', wish: 'Съёмка вдвоём, нужен фотоаппарат в аренду', ask: 'Можно зайти на 10 минут раньше, чтобы переодеться?',
+    info: 'зал → сколько часов → свободное окно. Напомню за 2 часа и пришлю, как пройти.', how: 'зал → сколько часов → свободное окно. Без переписки «а суббота свободна?».' },
+  fitness: { ico: '🏋️', svcBtn: '🏋️ Занятия и цены', svcCmd: 'Занятия и цены', who: 'Тренер', anyWho: 'Любой свободный тренер', whoAsk: 'К какому тренеру записать?', name: 'Анна', wishBtn: '💬 Комментарий тренеру', wish: 'Первый раз в зале, побаливает колено', ask: 'Нужно ли брать своё полотенце?',
+    info: 'выберите занятие, тренера и время. Новичку подскажу, что дальше.', how: 'занятие → тренер → время. Новичок приходит подготовленным, а не теряется у входа.' },
+}
+const K = KINDS[C.kind] || KINDS.beauty
 const ARTEM = 'https://t.me/bezumniypasha8'
 const UI = "font-['Inter',-apple-system,'SF_Pro_Text',Roboto,'Segoe_UI',sans-serif]"
 const DISPLAY = "font-['Unbounded',sans-serif]"
 const TG_FONT = { fontFamily: "-apple-system, 'SF Pro Text', 'Helvetica Neue', Roboto, 'Segoe UI', Inter, sans-serif" }
-const DEMO_NAME = AUTO ? 'Сергей' : 'Анна'
+const DEMO_NAME = K.name
 const DEMO_PHONE = '+375 29 123-45-67'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
@@ -70,6 +87,17 @@ function slotsFor(s, who = '') {
   }
   return out
 }
+/* аренда: старт подходит, если свободны все часы брони и она заканчивается до закрытия */
+const mins = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m }
+const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+function slotsLen(s, who, len) {
+  const all = slotsFor(s, who)
+  if (!len) return all
+  const set = new Set(all), close = (C.work || [10, 20])[1] * 60
+  return all.filter(x => { const st = mins(x); if (st + len > close) return false; for (let m = st; m < st + len; m += 60) if (!set.has(hm(m))) return false; return true })
+}
+const fmtLen = m => (m % 60 ? String(m / 60).replace('.', ',') : m / 60) + ' ч'
+const span = b => b.len ? `${b.time}–${hm(mins(b.time) + b.len)}` : b.time
 function calendarRows() {
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d })
@@ -260,14 +288,14 @@ function BotInfo({ t }) {
       <div className="px-4 pb-4 pt-3 text-left">
         <div className="text-[15px] font-semibold">Что умеет этот бот?</div>
         <p className="mt-1 text-[14px] leading-[19px] opacity-85">
-          Запись в «{C.short || C.name}» без звонков: {AUTO ? 'выберите услугу, укажите авто и удобное время. Можно прислать фото повреждения.' : 'выберите услугу, мастера и свободное время.'} Напомню о визите за 2 часа, перенос и отмена — в два нажатия.
+          Запись в «{C.short || C.name}» без звонков: {K.info} Напомню о визите за 2 часа, перенос и отмена — в два нажатия.
         </p>
       </div>
     </motion.div>
   )
 }
 
-const CMDS = [['/start', 'Перезапустить бота'], ['/book', 'Записаться'], ['/prices', AUTO ? 'Услуги' : 'Услуги и цены'], ['/address', 'Адрес и часы работы'], ['/my', 'Мои записи'], ['/admin', 'Связаться с администратором']]
+const CMDS = [['/start', 'Перезапустить бота'], ['/book', 'Записаться'], ['/prices', K.svcCmd], ['/address', 'Адрес и часы работы'], ['/my', 'Мои записи'], ['/admin', 'Связаться с администратором']]
 function CmdMenu({ t, onPick, onClose }) {
   return (
     <>
@@ -400,7 +428,7 @@ function PushBanner({ n, onOpen }) {
 let uid = 0
 const MENU_ROWS = AUTO
   ? [['📅 Записаться', '📷 Фото-заявка'], ['🔧 Услуги', '📍 Адрес и часы'], ['💬 Администратор', '🗂 Мои записи']]
-  : [['📅 Записаться', C.masters?.length ? '⚡ Кто свободен' : '⚡ Ближайшее время'], ['💅 Услуги и цены', '📍 Адрес и часы'], ['💬 Администратор', '🗂 Мои записи']]
+  : [['📅 Записаться', C.masters?.length ? '⚡ Кто свободен' : '⚡ Ближайшее время'], [K.svcBtn, '📍 Адрес и часы'], ['💬 Администратор', '🗂 Мои записи']]
 const CONTACT_ROWS = [['📱 Отправить мой номер']]
 
 function useBot() {
@@ -448,7 +476,7 @@ function useBot() {
     setStarted(true)
     userSay('/start')
     push({ kind: 'pill', text: 'Демо: запись никуда не отправляется' })
-    await say({ text: `👋 ${C.greeting}\n\n📍 **${C.address}**, ${C.city}\n🕘 ${C.hours}`, kb: [[{ t: '📅 Записаться', cb: 'book' }], [{ t: C.masters?.length ? '⚡ Кто свободен сегодня' : '⚡ Ближайшее свободное время', cb: 'free' }], ...(C.quick || []).map((q, i) => [{ t: q.t, cb: 'q:' + i }]), [{ t: AUTO ? '🔧 Услуги' : '💅 Услуги и цены', cb: 'prices' }, { t: '📍 Как добраться', cb: 'addr' }]], sticky: true })
+    await say({ text: `👋 ${C.greeting}\n\n📍 **${C.address}**, ${C.city}\n🕘 ${C.hours}`, kb: [[{ t: '📅 Записаться', cb: 'book' }], [{ t: C.masters?.length ? '⚡ Кто свободен сегодня' : '⚡ Ближайшее свободное время', cb: 'free' }], ...(C.quick || []).map((q, i) => [{ t: q.t, cb: 'q:' + i }]), [{ t: K.svcBtn, cb: 'prices' }, { t: '📍 Как добраться', cb: 'addr' }]], sticky: true })
     setRk(MENU_ROWS); setRkOpen(true)
   }
   const book = (intro = 'Выберите направление:') => {
@@ -584,7 +612,7 @@ function useBot() {
 
   const route = key => {
     if (/Записаться|^\/book/.test(key)) return book()
-    if (/Услуги|^\/prices/.test(key)) return prices()
+    if (/Услуги|Залы|Занятия|^\/prices/.test(key)) return prices()
     if (/Адрес|^\/address/.test(key)) return addr()
     if (/Администратор|^\/admin/.test(key)) return contact()
     if (/Мои записи|^\/my/.test(key)) return my()
@@ -768,7 +796,7 @@ function Kinetic() {
 
 const HOW = [
   ['Клиент открывает бота', 'по ссылке или QR-коду из Instagram, с сайта, из карточки на картах.'],
-  ['Записывается за минуту', AUTO ? 'услуга → марка авто → день → свободное время. Без звонков в разгар работы.' : 'услуга → мастер → день → свободное время. Без звонков и переписки в директе.'],
+  ['Записывается за минуту', K.how],
   ['Вам приходит уведомление', 'в Telegram: кто, на что, когда и номер. Клиенту — напоминание за 2 часа.'],
   ['Перенос и отмена — кнопкой', 'окно сразу освобождается, а вы узнаёте об этом первым.'],
 ]
