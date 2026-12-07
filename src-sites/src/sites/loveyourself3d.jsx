@@ -13,10 +13,10 @@ varying vec3 vN; varying float vK; varying vec3 vV;
 float g(vec2 d, float r){ return exp(-dot(d,d)/(r*r)); }
 float H(vec2 p, out float k){
   k = 0.;
-  for(int i=0;i<6;i++){ k += uK[i].z * g(p-uK[i].xy, .34); }
+  for(int i=0;i<6;i++){ k += uK[i].z * g(p-uK[i].xy, .4); }
   float w = sin(p.x*1.25+uT*.55)*.06 + sin(p.y*1.8-uT*.4+p.x*.4)*.045;
   float press = -uP.z*.32*g(p-uP.xy,.42) + uP.z*.05*g(p-uP.xy,.9);
-  return k*.46 + w + press;
+  return k*.36 + w + press;
 }
 void main(){
   vec2 p = position.xy; float k, k2;
@@ -38,8 +38,8 @@ void main(){
   float d = max(dot(n,L),0.);
   float fr = pow(1.-max(dot(n,v),0.),2.6);
   float sp = pow(max(dot(reflect(-L,n),v),0.),28.);
-  vec3 c = mix(uBase, uHot, clamp(vK*1.15,0.,1.));
-  vec3 col = mix(uShade, c, .35+.7*d) + fr*.18*vec3(1.,.93,.9) + sp*.22;
+  vec3 c = mix(uBase, uHot, clamp(vK*.85,0.,1.));
+  vec3 col = mix(uShade, c, .55+.5*d) + fr*.18*vec3(1.,.93,.9) + sp*.22;
   gl_FragColor = vec4(col,1.);
 }`
 
@@ -52,7 +52,7 @@ function Surface({ onProgress, reset, interactive }) {
   const mob = size.width < 640
   const uni = useMemo(() => ({
     uT: { value: 0 }, uK: { value: KN.map(k => new THREE.Vector3(k[0], k[1], 1)) }, uP: { value: new THREE.Vector3() },
-    uBase: { value: new THREE.Color('#efd9cd') }, uHot: { value: new THREE.Color('#c8644e') }, uShade: { value: new THREE.Color('#8f6a5e') },
+    uBase: { value: new THREE.Color('#efd9cd') }, uHot: { value: new THREE.Color('#e3906f') }, uShade: { value: new THREE.Color('#b8968a') },
   }), [])
   const geo = useMemo(() => new THREE.PlaneGeometry(8, 5, mob ? 110 : 160, mob ? 70 : 100), [mob])
   useEffect(() => { if (reset) heights.current = KN.map(() => 1) }, [reset])
@@ -106,7 +106,7 @@ function Surface({ onProgress, reset, interactive }) {
 
 export default function SkinScene({ active = true, onProgress, reset, interactive = true }) {
   return (
-    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 2.2, 3.6], fov: 40 }} onCreated={({ camera }) => camera.lookAt(0, -0.2, 0)}
+    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 2.5, 4.1], fov: 40 }} onCreated={({ camera }) => camera.lookAt(0, -0.2, 0)}
       gl={{ antialias: true, alpha: true }} style={{ touchAction: 'pan-y' }}>
       <Surface onProgress={onProgress} reset={reset} interactive={interactive} />
     </Canvas>

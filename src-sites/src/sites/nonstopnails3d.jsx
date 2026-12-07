@@ -91,7 +91,7 @@ const MLamp = memo(Lamp)
 
 export default function LampScene({ st, active = true }) {
   return (
-    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 1.75, 3.6], fov: 34 }} onCreated={({ camera }) => camera.lookAt(0, 0.1, 0)} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'pan-y' }}>
+    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 2.1, 4.5], fov: 34 }} onCreated={({ camera }) => camera.lookAt(0, 0.1, 0)} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'pan-y' }}>
       <ambientLight intensity={0.5} />
       <directionalLight position={[3, 5, 4]} intensity={1.6} />
       <directionalLight position={[-4, 2, -2]} intensity={0.5} color="#ffd9d9" />

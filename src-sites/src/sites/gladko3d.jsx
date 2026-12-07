@@ -7,7 +7,7 @@ import { Environment, Lightformer, ContactShadows } from '@react-three/drei'
    The more you knead, the paler and more opaque it gets — exactly what a master does before work. */
 
 const RAW = new THREE.Color('#b8650f'), READY = new THREE.Color('#f0d9b5')
-const SIG = 0.42
+const SIG = 0.5
 
 function Paste({ onKnead, reset }) {
   const mesh = useRef(), mat = useRef()
@@ -62,7 +62,7 @@ function Paste({ onKnead, reset }) {
     s.drag.addScaledVector(s.vel, dt)
     if (s.held) {
       const d = s.drag.distanceTo(s.prev)
-      s.work = Math.min(1, s.work + d * 0.045)
+      s.work = Math.min(1, s.work + d * 0.03)
     }
     s.prev.copy(s.drag)
     const p = geo.attributes.position.array
@@ -76,9 +76,6 @@ function Paste({ onKnead, reset }) {
         const dx = bx - g.x, dy = by - g.y, dz = bz - g.z
         const w = Math.exp(-(dx * dx + dy * dy + dz * dz) / (2 * SIG * SIG))
         x += s.drag.x * w; y += s.drag.y * w; z += s.drag.z * w
-        // neck thinning around the pulled strand
-        const thin = 1 - Math.min(0.35, L * 0.22) * w * (1 - w) * 4
-        x = x * thin + s.drag.x * w * (1 - thin); y = y * thin + s.drag.y * w * (1 - thin); z = z * thin + s.drag.z * w * (1 - thin)
       }
       p[i] = x; p[i + 1] = y; p[i + 2] = z
     }

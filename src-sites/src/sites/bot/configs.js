@@ -12,8 +12,15 @@
        → в боте будет «цена у администратора». dur — длительность строкой, если известна, иначе не указывать.
      - masters: имена мастеров ТОЛЬКО если они встречаются в отзывах; иначе не указывать (шаг выбора мастера пропустится).
      - greeting: 1–2 предложения приветствия (без выдуманных фактов, наград, лет работы).
-  3. kind: 'beauty' — услуга → мастер → дата → время → контакт.
-     kind: 'auto'   — услуга → марка/модель → дата → время → контакт, плюс «Фото-заявка».
+  3. kind: 'beauty'  — услуга → мастер → дата → время → контакт.
+     kind: 'auto'    — услуга → марка/модель → дата → время → контакт, плюс «Фото-заявка».
+                       problem: true — кнопка «🩺 Описать проблему»: симптом → фото (необязательно) → время.
+     kind: 'wash'    — мойка → слот. loyalty: { n: 10, text } — только если бонус реально есть.
+     kind: 'pet'     — собака/кошка → порода (текстом или размер) → услуга → грумер → время. services[].pet: 'dog'|'cat'.
+     kind: 'studio'  — зал → длительность (items[].fixed — пакет в часах) → окно, в которое помещается бронь. arrival — как пройти.
+     kind: 'fitness' — занятие → (уровень, если items[].level) → тренер → время. onboard — текст новичку, appNote — про приложение.
+     Общие опции: services[].masters — свои мастера для категории ([] — без выбора), pinMaster — закрепить мастера за абонементом,
+     prepay — текст о предоплате, priceNote — доп. строка к прайсу.
   4. Проверка: npm run dev → /bot/?b=<slug>. Для настоящего бота: node tools/bot/export_config.mjs <slug>
 */
 
@@ -272,6 +279,151 @@ export const configs = {
       { cat: 'Шиномонтаж', items: [{ n: 'Шиномонтаж', price: null }] },
       { cat: 'Кондиционер', items: [{ n: 'Заправка автокондиционера', price: null }, { n: 'Ремонт автокондиционера', price: null }] },
       { cat: 'Сварка', items: [{ n: 'Сварочные работы', price: null }] },
+    ],
+  },
+
+  /* ===================== Партия 9 (данные: карточки Яндекса, проверено 06.12.2026) =====================
+     work — только для условных демо-окон (полный график на карточках скрыт). Цены — только опубликованные; masters — только имена из отзывов. */
+
+  loveyourself: {
+    name: 'Love yourself', short: 'Love yourself', kind: 'beauty', city: 'Минск', address: 'Мястровская ул., 8',
+    hours: 'До 22:00 (полный график — на карточке)', work: [10, 22], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 29 860-92-68', ig: 'https://instagram.com/loveyourself_minsk', tg: 'https://t.me/loveyourself_minsk',
+    mapUrl: 'https://yandex.by/maps/org/love_yourself/123109503839/', accent: '#c7798f', avatarLetter: 'LY',
+    greeting: 'Здравствуйте! Я бот записи Love yourself на Мястровской, 8 — массаж и косметология. Выберите мастера и время, а по абонементу закреплю за вами «своего» мастера.',
+    masters: ['Ольга', 'Мария'], pinMaster: true,
+    services: [
+      { cat: 'Массаж лица', items: [{ n: 'Скульптурно-буккальный массаж лица', price: '170 BYN', dur: '90 мин' }, { n: 'Глубокий / скульптурный массаж лица с ШВЗ', price: '160 BYN' }] },
+      { cat: 'Массаж тела', items: [{ n: 'Антицеллюлитный массаж', price: null }] },
+      { cat: 'Косметология', items: [{ n: 'Карбокситерапия', price: '140 BYN' }] },
+    ],
+  },
+
+  gladko: {
+    name: 'Gladko', short: 'Gladko', kind: 'beauty', city: 'Минск', address: 'Ложинская ул., 5, этаж 1 (м. Уручье)',
+    hours: 'До 20:00 (полный график — на карточке)', work: [9, 20], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 44 570-35-00', ig: 'https://instagram.com/gladko_by', tg: 'https://t.me/gladkoby',
+    mapUrl: 'https://yandex.by/maps/org/gladko/114052633586/', accent: '#e08a9b', avatarLetter: 'G',
+    greeting: 'Здравствуйте! Я бот записи Gladko на Ложинской, 5 — шугаринг, воск, LPG и эндосфера. Запишу без звонков.',
+    masters: ['Маргарита', 'Катерина'],
+    services: [
+      { cat: 'Депиляция', items: [{ n: 'Шугаринг', price: null }, { n: 'Восковая депиляция', price: null }] },
+      { cat: 'Коррекция фигуры', items: [{ n: 'LPG-массаж', price: null }, { n: 'Вакуумный массаж', price: null }, { n: 'Эндосфера', price: null }] },
+      { cat: 'Брови, ресницы, губы', items: [{ n: 'Окрашивание бровей / ресниц', price: null }, { n: 'Перманент губ', price: null }] },
+    ],
+  },
+
+  blackeyes: {
+    name: 'Black Eyes', short: 'Black Eyes', kind: 'beauty', city: 'Минск', address: 'ул. Петра Румянцева, 1, цокольный этаж',
+    hours: 'До 21:00 (полный график — на карточке)', work: [10, 21], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 25 977-71-31', ig: 'https://instagram.com/black.eyes.minsk', tg: 'https://t.me/black.eyesss',
+    mapUrl: 'https://yandex.by/maps/org/black_eyes/103496052425/', accent: '#a07cc5', avatarLetter: 'BE',
+    greeting: 'Здравствуйте! Я бот записи Black Eyes на Румянцева, 1 — брови и ресницы, а ещё запись на курсы наращивания.',
+    masters: ['Анастасия', 'Полина'],
+    prepay: 'Салон берёт предоплату при записи — в настоящем боте оплата пройдёт прямо здесь, а запись подтвердится автоматически.',
+    quick: [{ t: '🎓 Курсы наращивания', svc: 'Консультация по курсу наращивания ресниц', note: 'выберите удобное время — администратор расскажет о программе и ближайшем потоке.' }],
+    services: [
+      { cat: 'Ресницы', masters: ['Анастасия'], items: [{ n: 'Ламинирование ресниц', price: '70 BYN' }, { n: 'Наращивание Топ 1D (классика)', price: '90 BYN' }, { n: 'Наращивание 2D', price: null }] },
+      { cat: 'Брови', masters: ['Полина'], items: [{ n: 'Долговременная укладка бровей', price: '60 BYN' }, { n: 'Коррекция и окрашивание бровей', price: null }] },
+    ],
+  },
+
+  nonstopnails: {
+    name: 'Non. Stop. Nails', short: 'Non. Stop. Nails', kind: 'beauty', city: 'Минск', address: 'Комсомольская ул., 29',
+    hours: 'До 21:00 (полный график — на карточке)', work: [10, 21], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 29 682-22-28', ig: 'https://instagram.com/non.stop.nails_minsk', tg: 'https://t.me/NonStopNail',
+    mapUrl: 'https://yandex.by/maps/org/non_stop_nails/197620360701/', accent: '#e4572e', avatarLetter: 'NSN',
+    greeting: 'Здравствуйте! Я бот записи Non. Stop. Nails на Комсомольской, 29 — ногти, брови и ресницы. Новым клиентам −10%.',
+    masters: ['Анастасия', 'Мария'],
+    quick: [{ t: '👐 Маникюр + педикюр в 4 руки', svc: 'Маникюр + педикюр в 4 руки (одним слотом)', note: 'обе услуги одним слотом, два мастера одновременно.' }],
+    services: [
+      { cat: 'Ногти', items: [{ n: 'Классический маникюр с покрытием', price: 'от 25 BYN' }, { n: 'Педикюр', price: null }] },
+      { cat: 'Брови и ресницы', items: [{ n: 'Ламинирование ресниц + окрашивание + коррекция бровей', price: '90 BYN' }, { n: 'Брови: ботокс + окрашивание + коррекция', price: '65 BYN' }, { n: 'Ламинирование ресниц + кератин + окрашивание', price: '65 BYN' }] },
+    ],
+  },
+
+  escobar: {
+    name: 'PFM Escobar', short: 'Escobar', kind: 'beauty', city: 'Минск', address: 'Нёманская ул., 20, вход со двора',
+    hours: '10:00–22:00 (полный график — на карточке)', work: [10, 22], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 29 667-09-06', ig: 'https://instagram.com/pfm_escobar', tg: 'https://t.me/dasylva_escobar',
+    mapUrl: 'https://yandex.by/maps/org/pfm_eskobar/98993733688/', bookingUrl: 'https://dikidi.net/1714023', bookingName: 'DIKIDI',
+    accent: '#c08a3e', avatarLetter: 'E',
+    greeting: 'Здравствуйте! Я бот записи барбершопа PFM Escobar на Нёманской, 20 (вход со двора) — выберите барбера и время.',
+    masters: ['Павел'],
+    services: [
+      { cat: 'Стрижки', items: [{ n: 'Стрижка', price: '50 BYN' }, { n: 'Удлинённая мужская стрижка', price: '60 BYN' }, { n: 'Детская стрижка', price: '40 BYN' }] },
+      { cat: 'Борода', items: [{ n: 'Стрижка + борода', price: '80 BYN' }, { n: 'Оформление бороды', price: '40 BYN' }] },
+    ],
+  },
+
+  wegroom: {
+    name: 'Wegroom', short: 'Wegroom', kind: 'pet', city: 'Минск', address: 'ул. Михаила Савицкого, 12',
+    hours: 'До 20:00 (полный график — на карточке)', work: [10, 20], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 29 306-55-12', ig: 'https://instagram.com/wegroom_minsk', tg: 'https://t.me/+375293065512',
+    mapUrl: 'https://yandex.by/maps/org/wegroom/183815497790/', accent: '#2bb3a3', avatarLetter: 'W',
+    greeting: 'Здравствуйте! Я бот груминг-салона Wegroom на Савицкого, 12 — собаки и кошки. Скажите, кто у вас и какая порода, и подберём время.',
+    masters: ['Кристина', 'Лариса'],
+    services: [
+      { cat: 'Стрижка собак', pet: 'dog', items: [{ n: 'Комплексная стрижка под машинку', price: '64 BYN (австрал. шелковый терьер), 72 BYN (амер. кокер-спаниель)' }] },
+      { cat: 'Линька', pet: 'dog', items: [{ n: 'Комплекс с экспресс-линькой', price: '72 BYN (американский бульдог)' }] },
+      { cat: 'Для кошек', pet: 'cat', items: [{ n: 'Стрижка когтей', price: null }, { n: 'Мытьё', price: null }] },
+    ],
+  },
+
+  vmdetail: {
+    name: 'VM Detail · Автомойка', short: 'VM Detail', kind: 'wash', city: 'Минск', address: 'ул. Ванеева, 42/10',
+    hours: 'До 21:00 (полный график — на карточке)', work: [9, 21], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 29 184-44-46', ig: 'https://instagram.com/vm_detail_minsk', tg: 'https://t.me/+375291844446',
+    mapUrl: 'https://yandex.by/maps/org/avtomoyka/232809679941/', accent: '#1e88e5', avatarLetter: 'VM',
+    greeting: 'Здравствуйте! Я бот автомойки VM Detail на Ванеева, 42/10 — выберите мойку и свободный слот, без очереди. Считаю бонус: 10-я мойка −50%.',
+    loyalty: { n: 10, text: 'Каждая 10-я мойка — скидка 50%.' },
+    services: [
+      { cat: 'Мойка', items: [{ n: 'Мойка кузова (ручная, сушка, воск)', price: '26 BYN' }, { n: 'Мойка без сушки', price: '15 BYN' }, { n: 'Комплексная уборка', price: '45 BYN' }] },
+      { cat: 'Детейлинг', items: [{ n: 'Полировка фар', price: '60 BYN' }, { n: 'Химчистка кузова (битум, металл. вкрапления)', price: '120 BYN' }, { n: 'Твёрдый воск', price: 'от 200 BYN' }] },
+    ],
+  },
+
+  fixator: {
+    name: 'СТО Фиксатор', short: 'Фиксатор', kind: 'auto', problem: true, city: 'Минский р-н', address: 'Новодворский с/с, ГСПК «Янка»',
+    hours: 'График — уточняйте по телефону', work: [9, 19], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 33 661-72-70', ig: 'https://instagram.com/fixator.minsk', tg: 'https://t.me/+375336617270',
+    mapUrl: 'https://yandex.by/maps/org/sto_fiksator/182968316012/', accent: '#ef6c00', avatarLetter: 'F',
+    greeting: 'Здравствуйте! Я бот СТО «Фиксатор» — опишите, что беспокоит, приложите фото, и выберите время. Мастер посмотрит заявку заранее.',
+    services: [
+      { cat: 'Диагностика', items: [{ n: 'Компьютерная диагностика', price: null }, { n: 'Диагностика подвески и рулевого', price: null }] },
+      { cat: 'Ремонт', items: [{ n: 'Подвеска', price: null }, { n: 'Тормоза, проточка дисков', price: null }, { n: 'Трансмиссия и сцепление', price: null }, { n: 'ГРМ, ГБЦ', price: null }, { n: 'Глушитель', price: null }] },
+      { cat: 'ТО и прочее', items: [{ n: 'ТО, замена масла', price: null }, { n: 'Промывка печки (−10%)', price: null }, { n: 'Пескоструй', price: null }] },
+    ],
+  },
+
+  lightstudio: {
+    name: 'Light Studio', short: 'Light Studio', kind: 'studio', city: 'Минск', address: 'Кальварийская ул., 33/5, этаж 2',
+    hours: 'До 21:00 (полный график — на карточке)', work: [9, 21], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 29 130-50-00', ig: 'https://instagram.com/lightstudiominsk', tg: null,
+    mapUrl: 'https://yandex.by/maps/org/light_studio/132312442902/', accent: '#f5b800', avatarLetter: 'L',
+    greeting: 'Здравствуйте! Я бот брони Light Studio на Кальварийской, 33/5 — выберите зал, сколько часов нужно, и свободное окно.',
+    arrival: 'Кальварийская, 33/5, 2-й этаж. Парковка бесплатная. Администратор встретит к началу брони — бот напомнит и ему.',
+    services: [
+      { cat: 'Залы', items: [{ n: 'Зал Cyclorama', price: '120 BYN', dur: '1,5 ч' }, { n: 'Зал Light', price: '140 BYN', dur: '2 ч' }, { n: 'Зал Simple', price: '120 BYN', dur: '2 ч' }] },
+      { cat: 'Пакеты', items: [{ n: 'Welcome-зона', price: '120 BYN', dur: '2 ч', fixed: 2 }, { n: 'Киновечер', price: '150 BYN', dur: '3 ч', fixed: 3 }] },
+    ],
+    priceNote: 'Дополнительно: аренда фотоаппарата — стоимость у администратора.',
+  },
+
+  fivefit: {
+    name: '5five Fitness', short: '5five', kind: 'fitness', city: 'Минск', address: 'ул. Дунина-Марцинкевича, 3, этаж 2',
+    hours: 'До 21:00 (на другой версии карточки — до 23:00; уточняйте)', work: [9, 21], days: [1, 2, 3, 4, 5, 6, 7],
+    phone: '+375 44 505-85-85', ig: 'https://instagram.com/5five.fitness', tg: 'https://t.me/fivefitness5',
+    mapUrl: 'https://yandex.by/maps/org/5five_fitness/209447701693/', accent: '#e53935', avatarLetter: '5',
+    greeting: 'Здравствуйте! Я бот 5five Fitness на Дунина-Марцинкевича, 3 — запишу на пробное занятие или тренировку с тренером.',
+    masters: ['Екатерина', 'Алёна'],
+    onboard: 'Клуб — на 2-м этаже, Дунина-Марцинкевича, 3. Тренер будет знать, что вы новичок, и подберёт нагрузку. Вопросы до занятия — пишите сюда, перешлю администратору.',
+    appNote: '📱 Запись на групповые остаётся в приложении клуба — бот закрывает пробное занятие, вопросы новичков и напоминания.',
+    priceNote: '**Абонементы**\n• «Старт» — 129 BYN\n• Безлимит дневной — 149 BYN/мес, полный — 179 BYN/мес\n• PRIME 3 мес — 420 BYN\n• 4 посещения — 100 BYN, 8 посещений — 160 BYN',
+    services: [
+      { cat: 'Первый визит', masters: [], items: [{ n: 'Пробное занятие', price: '15 BYN', level: true }] },
+      { cat: 'Разовое', masters: [], items: [{ n: 'Разовое посещение', price: '30 BYN', level: true }] },
+      { cat: 'С тренером', items: [{ n: 'Персональная тренировка', price: '45 BYN', level: true }, { n: 'Сплит-тренировка', price: '70 BYN', level: true }] },
     ],
   },
 }

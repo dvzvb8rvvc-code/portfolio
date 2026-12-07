@@ -479,25 +479,44 @@ function useBot() {
     await say({ text: `👋 ${C.greeting}\n\n📍 **${C.address}**, ${C.city}\n🕘 ${C.hours}`, kb: [[{ t: '📅 Записаться', cb: 'book' }], [{ t: C.masters?.length ? '⚡ Кто свободен сегодня' : '⚡ Ближайшее свободное время', cb: 'free' }], ...(C.quick || []).map((q, i) => [{ t: q.t, cb: 'q:' + i }]), [{ t: K.svcBtn, cb: 'prices' }, { t: '📍 Как добраться', cb: 'addr' }]], sticky: true })
     setRk(MENU_ROWS); setRkOpen(true)
   }
+  const quickRows = () => (C.quick || []).map((q, i) => [{ t: q.t, cb: 'q:' + i }])
+  const freeRow = () => [{ t: C.masters?.length ? '⚡ Кто свободен сегодня' : '⚡ Ближайшее свободное время', cb: 'free' }]
+  /* категории с исходными индексами; у груминга — только для выбранного питомца */
+  const catKb = () => chunk(C.services.map((s, i) => [s, i]).filter(([s]) => !PET || !s.pet || !bk.current.pet || s.pet === bk.current.pet).map(([s, i]) => ({ t: s.cat, cb: 'cat:' + i })), 2)
   const book = (intro = 'Выберите направление:') => {
     bk.current = {}; setExpect(null)
-    return say({ text: `📅 **Запись**\n${intro}`, kb: [...chunk(C.services.map((s, i) => ({ t: s.cat, cb: 'cat:' + i })), 2), ...(C.quick || []).map((q, i) => [{ t: q.t, cb: 'q:' + i }]), [{ t: C.masters?.length ? '⚡ Кто свободен сегодня' : '⚡ Ближайшее свободное время', cb: 'free' }]] })
+    if (PET) return askPet()
+    return say({ text: `📅 **Запись**\n${intro}`, kb: [...(C.problem ? [[{ t: '🩺 Описать проблему', cb: 'pr' }]] : []), ...catKb(), ...quickRows(), freeRow()] })
+  }
+  const askPet = () => say({ text: '📅 **Запись**\nКого записываем?', kb: [[{ t: '🐕 Собака', cb: 'pet:dog' }, { t: '🐈 Кошка', cb: 'pet:cat' }], ...quickRows(), freeRow()] })
+  const askBreed = () => {
+    setExpect('breed'); setInput('Шпиц, 2 года')
+    return say({ text: '🐕 **Какая порода?** Напишите сообщением (можно с возрастом) — грумер заранее поймёт объём работы.\n\nИли выберите размер:', kb: [[{ t: 'Маленькая', cb: 'br:маленькая' }, { t: 'Средняя', cb: 'br:средняя' }, { t: 'Крупная', cb: 'br:крупная' }]] })
   }
   const cat = i => {
     const s = C.services[i]; bk.current.cat = i
     const lines = s.items.map(it => `• ${it.n} — ${priceOf(it)}${it.dur ? ' · ' + it.dur : ''}`).join('\n')
-    return say({ text: `**${s.cat}**\n${lines}\n\nКакую услугу выбрать?`, kb: [...s.items.map((it, j) => [{ t: it.n, cb: `svc:${i}:${j}` }]), [{ t: '‹ Назад', cb: 'book' }]] })
+    return say({ text: `**${s.cat}**\n${lines}${PET ? '\n\n💡 Цена зависит от породы — подтвердит мастер.' : ''}\n\n${STUDIO ? 'Какой зал бронируем?' : 'Какую услугу выбрать?'}`, kb: [...s.items.map((it, j) => [{ t: it.n, cb: `svc:${i}:${j}` }]), [{ t: '‹ Назад', cb: PET ? 'cats' : 'book' }]] })
   }
   const askDate = (text = 'Выберите день — показываю ближайшую неделю. ✕ — нет свободного времени.') => say({ text: `🗓 ${text}`, kb: calendarRows() })
-  const svc = (i, j) => setSvc(C.services[i].items[j].n)
-  const setSvc = name => {
-    bk.current.svc = name
-    if (AUTO && !bk.current.car) {
+  const svc = (i, j) => { bk.current.cat = i; bk.current.item = j; return setSvc(C.services[i].items[j].n) }
+  const setSvc = name => { bk.current.svc = name; return next() }
+  /* следующий незаполненный шаг записи — общий для всех ниш */
+  const next = () => {
+    const b = bk.current, s = C.services[b.cat], it = s?.items[b.item]
+    if (PET && !b.pet) return askPet()
+    if (PET && b.pet === 'dog' && !b.breed) return askBreed()
+    if (!b.svc) return say({ text: PET ? `${b.pet === 'cat' ? '🐈' : '🐕'} Что делаем?` : 'Какую услугу?', kb: catKb() })
+    if (AUTO && !b.car && !b.problem) {
       setExpect('car'); setInput('Volkswagen Passat B6, 2008')
-      return say({ text: `🔧 ${bk.current.svc} — записал.\n\nНапишите **марку и модель** авто (и год, если знаете) — мастер подготовится заранее.` })
+      return say({ text: `🔧 ${b.svc} — записал.\n\nНапишите **марку и модель** авто (и год, если знаете) — мастер подготовится заранее.` })
     }
-    if (bk.current.date && bk.current.time) return time(bk.current.time)
-    if (C.masters?.length) return say({ text: 'К кому записать?', kb: [...chunk(C.masters.map(n => ({ t: n, cb: 'm:' + n })), 2), [{ t: 'Любой свободный мастер', cb: 'm:*' }]] })
+    if (it?.level && !b.level) return say({ text: '🎯 Какой у вас опыт тренировок? Тренер заранее подберёт нагрузку.', kb: [[{ t: '🌱 Новичок', cb: 'lv:Новичок' }, { t: '💪 Уже занимаюсь', cb: 'lv:Уже занимаюсь' }]] })
+    if (STUDIO && !b.len && it?.fixed) b.len = it.fixed * 60
+    if (STUDIO && !b.len) return say({ text: `⏳ **${b.svc}** — на сколько бронируем?${it?.price ? `\nОпубликованная цена: ${it.price}${it.dur ? ' / ' + it.dur : ''}. Стоимость другой длительности подтвердит администратор.` : ''}`, kb: chunk([60, 90, 120, 180, 240].map(m => ({ t: fmtLen(m), cb: 'ln:' + m })), 5) })
+    const ms = s?.masters ?? C.masters
+    if (ms?.length && b.master === undefined) return say({ text: K.whoAsk, kb: [...chunk(ms.map(n => ({ t: n, cb: 'm:' + n })), 2), [{ t: K.anyWho, cb: 'm:*' }]] })
+    if (b.date && b.time) return !b.len || slotsLen(b.date, '', b.len).includes(b.time) ? time(b.time) : date(b.date, `С ${b.time} бронь на ${fmtLen(b.len)} не помещается. `)
     return askDate()
   }
   const freeNow = () => {
@@ -510,7 +529,7 @@ function useBot() {
       const rows = C.masters.map(n => slotsFor(day, n).slice(0, 3).map(x => ({ t: `${n} · ${x}`, cb: `fm:${n}|${day}|${x}` }))).filter(r => r.length)
       if (!rows.length) return askDate()
       return say({ text: `⚡ **Кто свободен ${when}**
-Ближайшие окна каждого мастера — нажмите, и останется выбрать услугу.
+Ближайшие окна — нажмите, и останется выбрать услугу.
 
 Демо: окна условные.`, kb: [...rows, [{ t: '🗓 Выбрать другой день', cb: 'redate' }]] })
     }
@@ -522,23 +541,29 @@ function useBot() {
   const freePick = v => {
     const [m, d, x] = v.split('|')
     bk.current = { master: m || null, date: d, time: x }
-    return say({ text: `Держу **${fmtD(d)}, ${x}**${m ? ' у мастера ' + m : ''}. Какую услугу?`, kb: chunk(C.services.map((s, i) => ({ t: s.cat, cb: 'cat:' + i })), 2) })
+    if (PET) return say({ text: `Держу **${fmtD(d)}, ${x}**${m ? ` · ${K.who.toLowerCase()} ${m}` : ''}.` }).then(askPet)
+    return say({ text: `Держу **${fmtD(d)}, ${x}**${m ? ` · ${K.who.toLowerCase()} ${m}` : ''}. ${STUDIO ? 'Какой зал?' : 'Какую услугу?'}`, kb: catKb() })
   }
-  const date = s => {
+  const date = (s, pre = '') => {
     bk.current.date = s
-    const sl = slotsFor(s, bk.current.master || '')
-    if (!sl.length) return askDate('На этот день свободного времени нет. Выберите другой:')
-    return say({ text: `**${fmtD(s)}** — свободное время:\n\nДемо: окна условные. В настоящем боте — ваше реальное расписание.`, kb: [...chunk(sl.map(x => ({ t: x, cb: 't:' + x })), 4), [{ t: '‹ Другой день', cb: 'redate' }]] })
+    const len = bk.current.len, sl = slotsLen(s, bk.current.master || '', len)
+    if (!sl.length) return askDate(pre + (len ? `На этот день нет окна на ${fmtLen(len)}. Выберите другой:` : 'На этот день свободного времени нет. Выберите другой:'))
+    return say({ text: `${pre}**${fmtD(s)}** — ${len ? `можно начать (бронь на ${fmtLen(len)})` : 'свободное время'}:\n\nДемо: окна условные. В настоящем боте — ваше реальное расписание.`, kb: [...chunk(sl.map(x => ({ t: x, cb: 't:' + x })), 4), [{ t: '‹ Другой день', cb: 'redate' }]] })
   }
   const time = async x => {
     bk.current.time = x
     if (bk.current.resched) return finishResched()
     setRk(CONTACT_ROWS); setRkOpen(true); setExpect('contact')
-    await say({ text: `Почти готово! ⏱ **${fmtD(bk.current.date)}, ${x}**\n\nОставьте номер — нажмите **«📱 Отправить мой номер»** внизу или напишите имя и телефон сообщением. Номер нужен, только чтобы предупредить, если что-то изменится.` })
+    await say({ text: `Почти готово! ⏱ **${fmtD(bk.current.date)}, ${span(bk.current)}**\n\nОставьте номер — нажмите **«📱 Отправить мой номер»** внизу или напишите имя и телефон сообщением. Номер нужен, только чтобы предупредить, если что-то изменится.` })
   }
+  const details = b => [
+    b.pet && `🐾 ${b.pet === 'cat' ? 'Кошка' : 'Собака'}${b.breed ? ' · ' + b.breed : ''}`,
+    b.problem && `🩺 ${b.problem}`, b.photo != null && b.problem && '📷 Фото приложено',
+    b.level && `🎯 Опыт: ${b.level}`, b.master && `👤 ${K.who}: ${b.master}`, b.car && `🚗 ${b.car}`,
+  ].filter(Boolean)
   const summary = () => {
     const b = bk.current
-    return say({ text: `**Проверьте запись**\n${AUTO ? '🔧' : '💅'} ${b.svc}\n${b.master ? `👤 Мастер: ${b.master}\n` : ''}${b.car ? `🚗 ${b.car}\n` : ''}📅 ${fmtD(b.date)} в ${b.time}\n📞 ${b.name}, ${b.phone}\n${b.wish ? `💬 Пожелание: «${b.wish}»\n` : ''}📍 ${C.address}`, kb: [[{ t: '✅ Подтвердить', cb: 'ok' }, { t: '✏️ Изменить', cb: 'book' }], ...(b.wish ? [] : [[{ t: AUTO ? '💬 Комментарий для мастера' : '💬 Пожелание мастеру', cb: 'wish' }]])] })
+    return say({ text: `**Проверьте запись**\n${K.ico} ${b.svc}\n${details(b).map(l => l + '\n').join('')}📅 ${fmtD(b.date)}, ${span(b)}${b.len ? ` (${fmtLen(b.len)})` : ''}\n📞 ${b.name}, ${b.phone}\n${b.wish ? `💬 «${b.wish}»\n` : ''}📍 ${C.address}${PET ? '\n\n💡 Цена зависит от породы — подтвердит мастер.' : ''}`, kb: [[{ t: '✅ Подтвердить', cb: 'ok' }, { t: '✏️ Изменить', cb: 'book' }], ...(b.wish ? [] : [[{ t: K.wishBtn, cb: 'wish' }]])] })
   }
   const gotContact = async (name, phone, typed) => {
     bk.current.name = name; bk.current.phone = phone
@@ -549,12 +574,21 @@ function useBot() {
   const confirm = async () => {
     const b = { ...bk.current, id: ++uid, status: 'active' }
     setBookings(l => [...l, b])
+    const washes = books.current.filter(x => x.status === 'active').length
+    const L = C.loyalty
     await say(
-      { text: `✅ **Вы записаны!**\n${b.svc}${b.master ? ' · мастер ' + b.master : ''}\n📅 **${fmtD(b.date)}, ${b.time}**\n📍 ${C.address}, ${C.city}`, kb: bookingKb(b.id), sticky: true },
-      { text: '🔔 Напомню за 2 часа до визита. Планы поменялись — нажмите «Перенести», это пара секунд.', kb: [[{ t: '👀 Как выглядит напоминание', cb: 'remind' }]], sticky: true },
+      { text: `✅ **Вы записаны!**\n${b.svc}${b.master ? ` · ${K.who.toLowerCase()} ${b.master}` : ''}\n📅 **${fmtD(b.date)}, ${span(b)}**\n📍 ${C.address}, ${C.city}${PET ? '\n\n💡 Точную цену по породе подтвердит мастер.' : ''}`, kb: bookingKb(b.id), sticky: true },
+      ...(C.prepay ? [{ text: `💳 **Предоплата**\n${C.prepay}`, sticky: true }] : []),
+      ...(L ? [{ text: `🎟 **Бонусная карта**\n${'●'.repeat(Math.min(washes, L.n))}${'○'.repeat(Math.max(0, L.n - washes))}  ${Math.min(washes, L.n)}/${L.n}\n${L.text}\n\nДемо: в настоящем боте счётчик ведётся сам — не нужно хранить карточку.`, sticky: true }] : []),
+      ...(STUDIO && C.arrival ? [{ text: `🚪 **Как пройти**\n${C.arrival}`, kb: [[{ t: '🗺 Маршрут', url: C.mapUrl }]], sticky: true }] : []),
+      ...(FIT && b.level === 'Новичок' && C.onboard ? [{ text: `🌱 **Первое занятие**\n${C.onboard}`, sticky: true }] : []),
+      ...(C.pinMaster && b.master ? [{ text: `📌 Ходите по абонементу? Закреплю мастера ${b.master} за вами — следующие визиты бот будет предлагать сначала к этому мастеру.`, kb: [[{ t: `📌 Закрепить: ${b.master}`, cb: 'pin:' + b.id }]] }] : []),
+      { text: `🔔 Напомню за 2 часа до ${STUDIO ? 'начала брони' : FIT ? 'занятия' : 'визита'}. Планы поменялись — нажмите «Перенести», это пара секунд.`, kb: [[{ t: '👀 Как выглядит напоминание', cb: 'remind' }]], sticky: true },
+      ...(C.appNote ? [{ text: C.appNote, sticky: true }] : []),
       ...(C.bookingUrl ? [{ text: `Расписание ведётся в ${C.bookingName || 'онлайн-записи'} — бот может вести туда же, чтобы для администратора ничего не менялось.`, kb: [[{ t: `Открыть ${C.bookingName || 'онлайн-запись'}`, url: C.bookingUrl }]], sticky: true }] : []),
     )
-    notify({ text: `🆕 **Новая запись**\n${b.svc}${b.master ? '\nМастер: ' + b.master : ''}${b.car ? '\nАвто: ' + b.car : ''}${b.wish ? '\n💬 «' + b.wish + '»' : ''}\n📅 ${fmtD(b.date)}, ${b.time}\n👤 ${b.name}, ${b.phone}\nИсточник: Telegram-бот`, kb: [[{ t: '✅ Подтвердить', cb: 'aok:' + b.id }, { t: '📞 Позвонить', url: 'tel:' + tel(b.phone) }]] },
+    const photo = b.photo != null && b.problem
+    notify({ ...(photo ? { kind: 'admin-photo', v: b.photo } : {}), text: `🆕 **Новая запись**\n${b.svc}\n${details(b).map(l => l + '\n').join('')}${b.wish ? '💬 «' + b.wish + '»\n' : ''}📅 ${fmtD(b.date)}, ${span(b)}\n👤 ${b.name}, ${b.phone}\nИсточник: Telegram-бот${STUDIO ? '\n⏰ Вам бот напомнит за час до начала брони.' : ''}`, kb: [[{ t: '✅ Подтвердить', cb: 'aok:' + b.id }, { t: '📞 Позвонить', url: 'tel:' + tel(b.phone) }]] },
       `Новая запись: ${b.svc}, ${fmtD(b.date)} в ${b.time}`)
   }
   const bookingKb = id => [[{ t: '🔁 Перенести', cb: 'rs:' + id }, { t: '✖️ Отменить', cb: 'cx:' + id }], [{ t: '📍 Как добраться', url: C.mapUrl }]]
@@ -563,7 +597,7 @@ function useBot() {
   const finishResched = async () => {
     const n = bk.current, old = findB(n.resched)
     setBookings(l => l.map(b => b.id === n.resched ? { ...b, date: n.date, time: n.time } : b))
-    await say({ text: `🔁 Готово, перенёс.\nБыло: ${fmtD(old.date)}, ${old.time}\nСтало: **${fmtD(n.date)}, ${n.time}**\n\nНапоминание тоже перенёс.`, kb: bookingKb(n.resched), sticky: true })
+    await say({ text: `🔁 Готово, перенёс.\nБыло: ${fmtD(old.date)}, ${old.time}\nСтало: **${fmtD(n.date)}, ${span(n)}**\n\nНапоминание тоже перенёс.`, kb: bookingKb(n.resched), sticky: true })
     notify({ text: `🔁 **Перенос записи**\n${old.svc} · ${old.name}\nБыло: ${fmtD(old.date)}, ${old.time}\nСтало: ${fmtD(n.date)}, ${n.time}` }, `Перенос: ${old.name} → ${fmtD(n.date)}, ${n.time}`)
     bk.current = {}
   }
@@ -574,7 +608,7 @@ function useBot() {
     await say({ text: 'Запись отменена. Спасибо, что предупредили — время освободилось для других клиентов.', kb: [[{ t: '📅 Записаться на другое время', cb: 'book' }]] })
     notify({ text: `❌ **Отмена записи**\n${b.svc} · ${fmtD(b.date)}, ${b.time}\n👤 ${b.name}, ${b.phone}\nОкно снова свободно для записи.` }, `Отмена: ${b.name}, ${fmtD(b.date)} в ${b.time}`)
   }
-  const prices = () => say({ text: `${AUTO ? '🔧 **Услуги**' : '💅 **Услуги и цены**'}\n\n` + C.services.map(s => `**${s.cat}**\n` + s.items.map(it => `• ${it.n} — ${priceOf(it)}`).join('\n')).join('\n\n') + (C.services.some(s => s.items.some(i => !i.price)) ? '\n\nТочную стоимость подскажет администратор — она зависит от объёма работы.' : ''), kb: [[{ t: '📅 Записаться', cb: 'book' }]], sticky: true })
+  const prices = () => say({ text: `**${K.svcBtn}**\n\n` + C.services.map(s => `**${s.cat}**\n` + s.items.map(it => `• ${it.n} — ${priceOf(it)}${it.dur ? ' / ' + it.dur : ''}`).join('\n')).join('\n\n') + (C.priceNote ? '\n\n' + C.priceNote : '') + (PET ? '\n\n💡 Цена зависит от породы — подтвердит мастер.' : C.services.some(s => s.items.some(i => !i.price)) ? '\n\nТочную стоимость подскажет администратор — она зависит от объёма работы.' : ''), kb: [[{ t: '📅 Записаться', cb: 'book' }]], sticky: true })
   const addr = async () => {
     await say({ kind: 'location', wait: 600 })
     await say({ text: `📍 **${C.address}**, ${C.city}\n🕘 ${C.hours}`, kb: [[{ t: '🗺 Открыть в Яндекс Картах', url: C.mapUrl }], [{ t: '📅 Записаться', cb: 'book' }]], sticky: true })
@@ -589,7 +623,7 @@ function useBot() {
   const my = async () => {
     const act = books.current.filter(b => b.status === 'active')
     if (!act.length) return say({ text: '🗂 Активных записей пока нет.', kb: [[{ t: '📅 Записаться', cb: 'book' }]] })
-    for (const b of act) await say({ text: `🗂 **${b.svc}**${b.master ? ' · ' + b.master : ''}\n📅 ${fmtD(b.date)}, ${b.time}`, kb: bookingKb(b.id), sticky: true })
+    for (const b of act) await say({ text: `🗂 **${b.svc}**${b.master ? ' · ' + b.master : ''}\n📅 ${fmtD(b.date)}, ${span(b)}`, kb: bookingKb(b.id), sticky: true })
   }
   const photo = () => {
     if (!AUTO) return say({ text: 'Фото можно прислать администратору — нажмите «💬 Администратор».' })
@@ -607,7 +641,7 @@ function useBot() {
     if (!b) return
     push({ kind: 'pill', text: `⏩ Перемотали время: ${fmtD(b.date)}, за 2 часа до визита` })
     const [h, mm] = b.time.split(':').map(Number)
-    await say({ text: `⏰ **Напоминание**\nСегодня в **${b.time}** — ${b.svc}${b.master ? ', мастер ' + b.master : ''}.\n📍 ${C.address}\n\nВсё в силе?`, kb: [[{ t: '👍 Буду', cb: 'yes:' + b.id }, { t: '🔁 Перенести', cb: 'rs:' + b.id }], [{ t: '📍 Маршрут', url: C.mapUrl }]], time: hhmm(new Date(2000, 0, 1, h - 2, mm)) })
+    await say({ text: `⏰ **Напоминание**\nСегодня в **${span(b)}** — ${b.svc}${b.master ? `, ${K.who.toLowerCase()} ${b.master}` : ''}.\n📍 ${C.address}${STUDIO && C.arrival ? '\n🚪 ' + C.arrival : ''}\n\nВсё в силе?`, kb: [[{ t: '👍 Буду', cb: 'yes:' + b.id }, { t: '🔁 Перенести', cb: 'rs:' + b.id }], [{ t: '📍 Маршрут', url: C.mapUrl }]], time: hhmm(new Date(2000, 0, 1, h - 2, mm)) })
   }
 
   const route = key => {
@@ -630,12 +664,20 @@ function useBot() {
       case 'addr': return addr()
       case 'cat': return cat(+a)
       case 'svc': return svc(+a, +b2)
-      case 'm': bk.current.master = a === '*' ? null : a; return askDate()
+      case 'm': bk.current.master = a === '*' ? null : a; return next()
+      case 'cats': return next()
+      case 'pet': bk.current.pet = a; return next()
+      case 'br': if (exp.current !== 'breed') return null; setExpect(null); setInput(''); bk.current.breed = a + ' порода'; return next()
+      case 'lv': bk.current.level = a; return next()
+      case 'ln': bk.current.len = +a; return next()
+      case 'pr': bk.current = {}; setExpect('problem'); setInput('Opel Zafira, 2008: пробуксовывает сцепление, педаль стала мягкой'); return say({ text: '🩺 Опишите, **что беспокоит и какая машина** — одним сообщением. Мастер прочитает до вашего приезда.' })
+      case 'nophoto': if (exp.current !== 'problemPhoto') return null; setExpect(null); return next()
+      case 'pin': { const b = findB(a); if (!b) return null; notify({ text: `📌 **Мастер закреплён**\n${b.name}: абонемент → ${b.master}` }, `${b.name} закрепил(а) мастера ${b.master}`); return say({ text: `📌 Готово: ваш мастер по абонементу — **${b.master}**. При следующей записи бот сразу покажет свободные окна этого мастера, а администратор видит отметку.` }) }
       case 'redate': return askDate()
       case 'free': return freeNow()
       case 'fm': return freePick(cb.slice(3))
       case 'q': { const q = C.quick[+a]; bk.current = {}; return say({ text: `${q.t.replace(/^\S+\s/, '')} — ${q.note || 'хорошо, подберём время.'}` }).then(() => setSvc(q.svc)) }
-      case 'wish': setExpect('wish'); setInput(AUTO ? 'Колёса в багажнике, комплект R16' : 'Чёлку не короче бровей, пожалуйста'); return say({ text: AUTO ? 'Напишите комментарий для мастера — он увидит его заранее.' : 'Напишите пожелание мастеру — он увидит его заранее, ещё до визита.' })
+      case 'wish': setExpect('wish'); setInput(K.wish); return say({ text: STUDIO ? 'Напишите комментарий к брони — администратор увидит его заранее.' : 'Напишите комментарий — его увидят заранее, ещё до визита.' })
       case 'remind': return remind()
       case 'd': return date(cb.slice(2))
       case 't': return time(cb.slice(2))
@@ -644,7 +686,7 @@ function useBot() {
       case 'cx': return cancelAsk(a)
       case 'cy': return cancelYes(a)
       case 'cn': return say({ text: 'Оставил как есть 👌 Ждём вас!' })
-      case 'ask': setExpect('q'); setInput(AUTO ? 'Можно приехать без записи?' : 'Можно прийти со своим дизайном?'); return say({ text: 'Напишите вопрос одним сообщением — перешлю администратору.' })
+      case 'ask': setExpect('q'); setInput(K.ask); return say({ text: 'Напишите вопрос одним сообщением — перешлю администратору.' })
       case 'yes': return say({ text: 'Отлично, ждём вас! 🙌' }).then(() => notify({ text: `👍 Клиент подтвердил визит\n${findB(a)?.name}, сегодня в ${findB(a)?.time}` }, `${findB(a)?.name} подтвердил(а) визит`))
       default: return null
     }
@@ -665,6 +707,8 @@ function useBot() {
     userSay(text)
     if (e === 'car') { bk.current.car = text; setExpect(null); return say({ text: `🚗 ${text} — принял.` }).then(() => bk.current.time ? time(bk.current.time) : askDate()) }
     if (e === 'wish') { bk.current.wish = text; setExpect(null); return summary() }
+    if (e === 'breed') { bk.current.breed = text; setExpect(null); return say({ text: `🐾 ${text} — принял.` }).then(next) }
+    if (e === 'problem') { bk.current = { svc: 'Диагностика по описанию', problem: text }; setExpect('problemPhoto'); return say({ text: 'Принял 👍 Если можете — пришлите **фото** (📎 внизу): подтёк, ошибка на панели, повреждение. Так мастеру проще заранее оценить объём.', kb: [[{ t: 'Без фото → выбрать время', cb: 'nophoto' }]] }) }
     if (e === 'photoNote') {
       setExpect(null)
       notify({ kind: 'admin-photo', v: bk.current.photo, text: `📷 **Фото-заявка**\n«${text}»\nОтветьте клиенту прямо из этого чата — бот перешлёт.`, kb: [[{ t: '↩️ Ответить', cb: 'noop' }, { t: '📞 Позвонить', url: 'tel:' + tel(DEMO_PHONE) }]] }, `Фото-заявка: «${text.slice(0, 40)}»`)
@@ -683,7 +727,11 @@ function useBot() {
     userSay(text); route(text)
   }
   const pickCmd = c => { if (busy.current) return; userSay(c); route(c) }
-  const pickPhoto = v => { if (busy.current) return; if (exp.current !== 'photo') { setExpect('photo') } gotPhoto(v) }
+  const pickPhoto = v => {
+    if (busy.current) return
+    if (exp.current === 'problemPhoto') { push({ me: true, kind: 'photo', v, read: false }); bk.current.photo = v; setExpect(null); return say({ text: '📷 Фото приложил к заявке ✅' }).then(next) }
+    if (exp.current !== 'photo') { setExpect('photo') } gotPhoto(v)
+  }
   const adminPress = (m, b) => {
     if (b.url) { window.open(b.url, '_self'); return }
     if (m.done || !b.cb?.startsWith('aok')) return
@@ -720,7 +768,7 @@ function ClientChat({ bot, t, framed }) {
             <AnimatePresence>{menu && <CmdMenu t={t} onClose={() => setMenu(false)} onPick={c => { setMenu(false); bot.pickCmd(c) }} />}</AnimatePresence>
             <motion.div key={shake} animate={shake ? { x: [0, -5, 5, -3, 0] } : {}} transition={{ duration: 0.3 }}>
               <InputBar t={t} value={bot.input} setValue={bot.setInput} onSend={bot.send} onMenu={() => setMenu(v => !v)} onClip={onClip}
-                clipHint={bot.expect === 'photo'} sendHint={['car', 'photoNote', 'q'].includes(bot.expect)} kbToggle={!!bot.rk} onKbToggle={() => bot.setRkOpen(v => !v)} />
+                clipHint={['photo', 'problemPhoto'].includes(bot.expect)} sendHint={['car', 'photoNote', 'q', 'breed', 'problem', 'wish'].includes(bot.expect)} kbToggle={!!bot.rk} onKbToggle={() => bot.setRkOpen(v => !v)} />
             </motion.div>
             <AnimatePresence initial={false}>{bot.rk && bot.rkOpen && <ReplyKb key={bot.rk[0][0]} rows={bot.rk} t={t} onPick={bot.pickRk} />}</AnimatePresence>
           </>
