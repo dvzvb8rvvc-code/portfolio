@@ -92,7 +92,7 @@ function Bust({ shape, vol, side, beard }) {
   })
 
   return (
-    <group ref={root} scale={mob ? 0.82 : 0.9} position={[0, mob ? 0.3 : 0.18, 0]}>
+    <group ref={root} scale={mob ? 0.82 : 0.9} position={[0, 0.2, 0]}>
       <primitive object={meshes[0]} />
       <group ref={hairWrap}><primitive object={meshes[1]} /></group>
       <group ref={beardWrap}><primitive object={meshes[2]} /></group>

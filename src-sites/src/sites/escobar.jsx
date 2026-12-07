@@ -43,7 +43,7 @@ function Shaped({ children, className = '', w = 112, g = 850, as = 'h2' }) {
 }
 
 /* ---------------- header ---------------- */
-const NAV = [['services', 'Услуги'], ['shape', 'Подбор стрижки'], ['how', 'Как записаться'], ['reviews', 'Отзывы'], ['contact', 'Контакты']]
+const NAV = [['services', 'Услуги'], ['brief', 'Бриф мастеру'], ['how', 'Как записаться'], ['reviews', 'Отзывы'], ['contact', 'Контакты']]
 function Logo() {
   return (
     <a href="#top" className="flex items-baseline gap-1.5" aria-label="PFM Escobar — наверх">
@@ -69,27 +69,28 @@ function Header({ active }) {
   )
 }
 
-/* ---------------- face shapes ---------------- */
-const REC = [
-  { t: 'Овал', word: 'ОВАЛ', fv: [100, 900], sy: 1.1, cuts: ['Текстурный кроп', 'Классика с пробором', 'Удлинённая мужская'], tip: 'Сбалансированные пропорции — подходит большинство форм. Выбирайте по типу волос и тому, сколько времени готовы тратить на укладку.', vol: 0.5, side: 1, beard: false },
-  { t: 'Круг', word: 'КРУГ', fv: [125, 900], sy: 0.86, cuts: ['Андеркат с объёмом сверху', 'Квифф', 'Фейд + длина сверху'], tip: 'Объём сверху и короче по бокам визуально вытягивают лицо. Борода с чётким контуром добавит структуры.', vol: 1, side: 0.97, beard: true },
-  { t: 'Квадрат', word: 'КВАДРАТ', fv: [118, 1000], sy: 1, cuts: ['Текстурный кроп', 'Классика с боковым пробором', 'Короткая с мягкой текстурой'], tip: 'Мягкая текстура смягчает выраженную линию челюсти, а коротко по бокам — подчёркивает её силу.', vol: 0.55, side: 0.98, beard: false },
-  { t: 'Вытянутое', word: 'ДЛИННОЕ', fv: [62, 800], sy: 1.35, cuts: ['Кроп с чёлкой', 'Классическая короткая', 'Средняя длина с объёмом по бокам'], tip: 'Меньше высоты сверху и чуть больше объёма по бокам — лицо выглядит пропорциональнее.', vol: 0.05, side: 1.06, beard: false },
-  { t: 'Сердце', word: 'СЕРДЦЕ', fv: [96, 850], sy: 1.05, cuts: ['Средняя длина с объёмом у висков', 'Классика с пробором', 'Стрижка + борода'], tip: 'Широкий лоб и узкий подбородок уравновешивают борода или щетина и умеренный объём у висков.', vol: 0.35, side: 1.03, beard: true },
-]
-function LiteBust({ shape }) {
-  const rx = [62, 76, 70, 56, 72][shape], ry = [86, 76, 80, 100, 84][shape]
-  return <svg viewBox="0 0 240 300" className="h-[78%]" aria-hidden="true"><ellipse cx="120" cy="120" rx={rx} ry={ry} fill="#e9e2d6" /><path d={`M${120 - rx} 110a${rx} ${ry * 0.9} 0 0 1 ${rx * 2} 0c-20-24-${rx * 2 - 40} -24-${rx * 2} 0Z`} fill="#1d1714" /><rect x="96" y={120 + ry - 10} width="48" height="50" fill="#e9e2d6" /><ellipse cx="120" cy="270" rx="110" ry="40" fill="#e9e2d6" /></svg>
+/* ---------------- brief state (shared by hero bust + brief section) ---------------- */
+const TOP = [['Коротко', 0.05, 'КОРОТКО', 125], ['Средне', 0.5, 'СРЕДНЕ', 100], ['Длинно', 1, 'ДЛИННО', 70]]
+const SIDES = [['Фейд', 0.94], ['Средне', 1], ['Ножницами', 1.06]]
+function Pills({ items, value, onChange, label, dark }) {
+  return (
+    <div role="group" aria-label={label} className={`flex gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none] ${dark ? 'bg-white/10' : 'bg-white/75'}`}>
+      {items.map((t, i) => <button key={t} type="button" aria-pressed={value === i} onClick={() => onChange(i)} className={`h-10 shrink-0 rounded-full px-3.5 text-[15px] font-bold transition-colors ${value === i ? (dark ? 'bg-[#ece6dc] text-[#151110]' : 'bg-[#151110] text-white') : (dark ? 'text-[#ece6dc]/75' : 'hover:bg-[#151110]/5')}`}>{t}</button>)}
+    </div>
+  )
+}
+function LiteBust() {
+  return <svg viewBox="0 0 240 300" className="h-[78%]" aria-hidden="true"><ellipse cx="120" cy="120" rx="62" ry="86" fill="#e9e2d6" /><path d="M58 110a62 77 0 0 1 124 0c-20-24-84-24-124 0Z" fill="#1d1714" /><rect x="96" y="196" width="48" height="50" fill="#e9e2d6" /><ellipse cx="120" cy="270" rx="110" ry="40" fill="#e9e2d6" /></svg>
 }
 
 /* ---------------- hero ---------------- */
-function Hero({ shape, setShape, beard, setBeard }) {
+function Hero({ br, set }) {
   const lite = useLite()
   const box = useRef(null)
   const inView = useInView(box, { margin: '100px' })
   const [ready, setReady] = useState(false)
   useEffect(() => { const t = setTimeout(() => setReady(true), 200); return () => clearTimeout(t) }, [])
-  const r = REC[shape]
+  const tp = TOP[br.top]
   return (
     <section id="top" className="relative px-4 pb-14 pt-8 md:px-8 md:pb-20 md:pt-10">
       <div className="mx-auto grid max-w-[1320px] items-center gap-8 lg:grid-cols-[1fr_1.15fr]">
@@ -103,7 +104,7 @@ function Hero({ shape, setShape, beard, setBeard }) {
             <span className={`${SERIF} mt-1 block text-[clamp(40px,5vw,80px)] normal-case italic tracking-normal text-[#7a1f2b]`}>на Каменной Горке</span>
           </h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }} className="mt-5 max-w-[520px] text-[18px] leading-[1.5] text-[#151110]/75">
-            Мужские, удлинённые и детские стрижки, борода. Подскажем форму под голову и тип волос. {b.addr}, {b.entry}.
+            Мужские, удлинённые и детские стрижки, борода. Мастер выслушает и предложит свои идеи. {b.addr}, {b.entry}.
           </motion.p>
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, ...SPR }} className="mt-7 flex flex-wrap items-center gap-3">
             <a href={b.dikidi} target="_blank" rel="noopener" className="inline-flex h-14 items-center gap-2 rounded-full bg-[#7a1f2b] px-7 text-[17px] font-bold text-white transition-transform hover:-translate-y-0.5">Записаться онлайн <ArrowUpRight size={18} /></a>
@@ -112,30 +113,28 @@ function Hero({ shape, setShape, beard, setBeard }) {
           <p className="mt-3 text-[15px] text-[#151110]/60">DIKIDI или звонок · 10:00–22:00 · −10% по промокоду «Яндекс»</p>
         </div>
 
-        <div className="relative overflow-hidden rounded-[36px] bg-[#e2d9cb] md:rounded-[44px]">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center overflow-hidden">
-            <motion.span key={r.word} initial={{ opacity: 0, fontVariationSettings: "'wdth' 62, 'wght' 200", scaleY: 0.6 }} animate={{ opacity: 1, fontVariationSettings: `'wdth' ${r.fv[0]}, 'wght' ${r.fv[1]}`, scaleY: r.sy }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-              className="whitespace-nowrap text-[clamp(84px,12vw,190px)] uppercase leading-none text-[#151110]/[.07]">{r.word}</motion.span>
-          </div>
-          <div className="absolute left-4 right-4 top-4 z-10 md:left-6 md:right-6 md:top-6">
-            <p className="mb-2 text-[13px] font-bold uppercase tracking-[0.14em] text-[#7a1f2b]">Форма лица</p>
-            <div role="group" aria-label="Форма лица" className="flex gap-1 overflow-x-auto rounded-[22px] bg-white/75 p-1 backdrop-blur [scrollbar-width:none] sm:flex-wrap">
-              {REC.map((x, i) => <button key={x.t} type="button" aria-pressed={shape === i} onClick={() => { setShape(i); setBeard(x.beard) }} className={`h-10 shrink-0 rounded-full px-3 text-[14px] font-bold transition-colors sm:px-3.5 sm:text-[15px] ${shape === i ? 'bg-[#151110] text-white' : 'hover:bg-[#151110]/5'}`}>{x.t}</button>)}
+        <div className="flex flex-col overflow-hidden rounded-[36px] bg-[#e2d9cb] md:rounded-[44px]">
+          <div className="relative z-10 flex flex-wrap items-end justify-between gap-3 p-4 md:p-6">
+            <div className="min-w-0">
+              <p className="mb-2 text-[13px] font-bold uppercase tracking-[0.14em] text-[#7a1f2b]">Длина сверху</p>
+              <Pills items={TOP.map(x => x[0])} value={br.top} onChange={v => set({ top: v })} label="Длина сверху" />
             </div>
+            <button type="button" aria-pressed={br.beard} onClick={() => set({ beard: !br.beard })} className={`h-12 shrink-0 rounded-full border-2 px-4 text-[15px] font-bold ${br.beard ? 'border-[#151110] bg-[#151110] text-white' : 'border-[#151110]/20 bg-white/60'}`}>Борода</button>
           </div>
-          <div ref={box} className="relative h-[520px] touch-pan-y sm:h-[500px] lg:h-[580px]">
-            {ready && !lite && <Suspense fallback={null}><div className="absolute inset-0"><BustScene active={inView} shape={shape} vol={r.vol} side={r.side} beard={beard} /></div></Suspense>}
-            {lite && <div className="grid h-full place-items-center"><LiteBust shape={shape} /></div>}
-          </div>
-          <div className="absolute bottom-4 left-4 right-4 z-10 rounded-[24px] bg-[#151110] p-4 text-[#ece6dc] md:bottom-6 md:left-6 md:right-6 md:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[13px] font-bold uppercase tracking-[0.12em] text-[#d9a441]">Подойдёт</p>
-                <AnimatePresence mode="wait"><motion.p key={shape} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="mt-1 text-[15px] font-bold leading-snug sm:text-[17px]">{r.cuts.join(' · ')}</motion.p></AnimatePresence>
-              </div>
-              <button type="button" aria-pressed={beard} onClick={() => setBeard(v => !v)} className={`h-10 shrink-0 rounded-full border px-3 text-[14px] font-bold ${beard ? 'border-[#d9a441] bg-[#d9a441] text-[#151110]' : 'border-white/25'}`}>Борода</button>
+          <div ref={box} className="relative h-[380px] touch-pan-y sm:h-[420px] lg:h-[430px]">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center overflow-hidden">
+              <motion.span key={tp[2]} initial={{ opacity: 0, fontVariationSettings: "'wdth' 62, 'wght' 200" }} animate={{ opacity: 1, fontVariationSettings: `'wdth' ${tp[3]}, 'wght' 900` }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+                className="whitespace-nowrap text-[clamp(72px,11vw,170px)] uppercase leading-none text-[#151110]/[.07]">{tp[2]}</motion.span>
             </div>
-            <a href="#shape" className="mt-2 inline-flex items-center gap-1 text-[14px] font-bold text-[#ece6dc]/70 underline underline-offset-4">Почему так <ArrowRight size={14} /></a>
+            {ready && !lite && <Suspense fallback={null}><div className="absolute inset-0"><BustScene active={inView} shape={0} vol={tp[1]} side={SIDES[br.sides][1]} beard={br.beard} /></div></Suspense>}
+            {lite && <div className="grid h-full place-items-center"><LiteBust /></div>}
+          </div>
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 p-4 md:p-6">
+            <div className="min-w-0">
+              <p className="mb-2 text-[13px] font-bold uppercase tracking-[0.14em] text-[#7a1f2b]">Бока</p>
+              <Pills items={SIDES.map(x => x[0])} value={br.sides} onChange={v => set({ sides: v })} label="Бока" />
+            </div>
+            <a href="#brief" className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-[#151110] px-5 text-[15px] font-bold text-[#ece6dc]">Собрать бриф <ArrowRight size={16} /></a>
           </div>
         </div>
       </div>
@@ -186,38 +185,60 @@ function Services() {
   )
 }
 
-/* ---------------- useful: shape explainer ---------------- */
-function ShapeGuide({ shape, setShape, setBeard }) {
-  const r = REC[shape]
+/* ---------------- useful: brief for the barber ---------------- */
+const STYLE = ['Без укладки', '2–3 минуты', 'Готов укладывать']
+function Brief({ br, set }) {
+  const [svc, setSvc] = useState(0)
+  const [style, setStyle] = useState(1)
+  const [note, setNote] = useState('')
+  const [copied, setCopied] = useState(false)
+  const s = SV[svc]
+  const kid = s.t === 'Детская стрижка'
+  const beardSvc = s.t === 'Оформление бороды'
+  const lines = [
+    `Услуга: ${s.t} (${s.p} по прайсу)`,
+    !beardSvc && `Сверху: ${TOP[br.top][0].toLowerCase()} · бока: ${SIDES[br.sides][0].toLowerCase()}`,
+    (br.beard || beardSvc) && 'Борода: оформить',
+    !beardSvc && `Укладка по утрам: ${STYLE[style].toLowerCase()}`,
+    note.trim() && `Пожелания: ${note.trim()}`,
+    kid && 'Принесу 2–3 фото-примера',
+  ].filter(Boolean)
+  const text = lines.join('\n')
+  const copy = () => { navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }).catch(() => {}) }
   return (
-    <section id="shape" className="scroll-mt-20 px-4 py-20 md:px-8 md:py-28">
+    <section id="brief" className="scroll-mt-20 px-4 py-20 md:px-8 md:py-28">
       <div className="mx-auto max-w-[1320px]">
-        <p className="text-[15px] font-bold uppercase tracking-[0.14em] text-[#7a1f2b]">Полезное</p>
-        <Shaped w={100} g={850} className="mt-3 max-w-[1000px] text-[clamp(44px,6.6vw,104px)] uppercase leading-[0.86]">Стрижка по форме головы</Shaped>
-        <p className="mt-5 max-w-[640px] text-[17px] leading-[1.55] text-[#151110]/70">В отзывах пишут, что здесь объясняют, какая стрижка подходит под форму головы и тип волос, и дают советы по уходу без навязывания. Здесь — короткая шпаргалка, чтобы прийти с идеей.</p>
-        <div className="mt-10 grid gap-4 lg:grid-cols-[320px_1fr]">
-          <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-            {REC.map((x, i) => (
-              <button key={x.t} type="button" aria-pressed={shape === i} onClick={() => { setShape(i); setBeard(x.beard) }} className={`flex h-16 shrink-0 items-center justify-between gap-4 rounded-[20px] border-2 px-5 text-left text-[18px] font-bold transition-colors lg:w-full ${shape === i ? 'border-[#151110] bg-[#151110] text-[#ece6dc]' : 'border-[#151110]/12 bg-white/50 hover:border-[#151110]/40'}`}>
-                {x.t}<svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><ellipse cx="20" cy="20" rx={[11, 15, 13, 9, 14][i]} ry={[16, 15, 15, 18, 16][i]} fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
-              </button>
-            ))}
+        <p className="text-[15px] font-bold uppercase tracking-[0.14em] text-[#7a1f2b]">Полезное · бриф к визиту</p>
+        <Shaped w={100} g={850} className="mt-3 max-w-[1000px] text-[clamp(44px,6.6vw,104px)] uppercase leading-[0.86]">Объясните стрижку за 30 секунд</Shaped>
+        <p className="mt-5 max-w-[660px] text-[17px] leading-[1.55] text-[#151110]/70">В отзывах хвалят, что мастер внимательно слушает, а «по фото» не всегда выходит один в один. Соберите короткий бриф — мастер с порога поймёт, чего вы хотите, и предложит, как сделать лучше под ваши волосы.</p>
+        <div className="mt-10 grid gap-4 lg:grid-cols-[1.15fr_1fr]">
+          <div className="space-y-5 rounded-[32px] bg-white p-6 md:p-8">
+            <fieldset><legend className="text-[15px] font-bold text-[#151110]/55">Услуга</legend>
+              <div className="mt-2 flex flex-wrap gap-2">{SV.map((x, i) => <button key={x.t} type="button" aria-pressed={svc === i} onClick={() => setSvc(i)} className={`min-h-[48px] rounded-full border-2 px-4 text-[15px] font-bold ${svc === i ? 'border-[#151110] bg-[#151110] text-white' : 'border-[#151110]/12 hover:border-[#151110]/40'}`}>{x.t} <span className="opacity-60">· {x.p}</span></button>)}</div>
+            </fieldset>
+            {!beardSvc && <div className="grid gap-5 sm:grid-cols-2">
+              <div><p className="mb-2 text-[15px] font-bold text-[#151110]/55">Сверху</p><Pills items={TOP.map(x => x[0])} value={br.top} onChange={v => set({ top: v })} label="Сверху" /></div>
+              <div><p className="mb-2 text-[15px] font-bold text-[#151110]/55">Бока</p><Pills items={SIDES.map(x => x[0])} value={br.sides} onChange={v => set({ sides: v })} label="Бока" /></div>
+            </div>}
+            {!beardSvc && <div><p className="mb-2 text-[15px] font-bold text-[#151110]/55">Укладка по утрам</p><Pills items={STYLE} value={style} onChange={setStyle} label="Укладка" /></div>}
+            {!beardSvc && !kid && <label className="flex items-center gap-3 text-[16px] font-semibold"><input type="checkbox" checked={br.beard} onChange={e => set({ beard: e.target.checked })} className="h-5 w-5 accent-[#7a1f2b]" />Ещё оформить бороду</label>}
+            <label className="block"><span className="text-[15px] font-bold text-[#151110]/55">Пожелания своими словами</span>
+              <input value={note} onChange={e => setNote(e.target.value)} maxLength={120} placeholder="Например: убрать объём у висков, оставить чёлку" className="mt-2 h-14 w-full rounded-[16px] border-2 border-[#151110]/12 px-4 text-[16px] outline-none focus:border-[#7a1f2b]" /></label>
+            {kid && <p className="rounded-[16px] bg-[#d9a441]/20 p-4 text-[15px] leading-[1.5]">Для детской стрижки возьмите 2–3 фото-примера и обсудите их с мастером до начала — детские волосы часто ложатся иначе, чем на картинке.</p>}
           </div>
-          <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
-            <AnimatePresence mode="wait">
-              <motion.div key={shape} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.35 }} className="rounded-[32px] bg-white p-7 md:p-9">
-                <p className="text-[14px] font-bold uppercase tracking-[0.12em] text-[#151110]/50">Форма: {r.t.toLowerCase()}</p>
-                <p className="mt-4 text-[20px] leading-[1.5]">{r.tip}</p>
-                <ul className="mt-6 space-y-2">{r.cuts.map(c => <li key={c} className="flex items-center gap-3 text-[17px] font-semibold"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#7a1f2b] text-white"><Scissors size={15} /></span>{c}</li>)}</ul>
-              </motion.div>
-            </AnimatePresence>
-            <div className="flex flex-col justify-between gap-6 rounded-[32px] bg-[#7a1f2b] p-7 text-white md:p-9">
-              <div>
-                <p className={`${SERIF} text-[40px] italic leading-[1]`}>Это ориентир, а не правило.</p>
-                <p className="mt-4 text-[16px] leading-[1.55] text-white/80">Окончательно форму подберёт мастер — с учётом густоты, роста волос и того, как вы укладываетесь утром.</p>
-              </div>
-              <a href="#book" data-svc={`Стрижка · форма «${r.t}» · ${r.cuts[0]}`} className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-[#ece6dc] px-6 text-[16px] font-bold text-[#151110]">Записаться с этой идеей <ArrowRight size={18} /></a>
+          <div className="flex flex-col rounded-[32px] bg-[#151110] p-6 text-[#ece6dc] md:p-8 lg:sticky lg:top-24 lg:self-start">
+            <p className="text-[14px] font-bold uppercase tracking-[0.12em] text-[#d9a441]">Бриф для мастера</p>
+            <ul className="mt-5 space-y-3">
+              <AnimatePresence initial={false}>
+                {lines.map(l => <motion.li key={l} layout initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="flex gap-3 border-b border-white/10 pb-3 text-[17px] leading-[1.4]"><Scissors size={17} className="mt-1 shrink-0 text-[#d9a441]" />{l}</motion.li>)}
+              </AnimatePresence>
+            </ul>
+            <p className="mt-4 text-[14px] text-white/50">Цена — с карточки на Яндекс Картах; −10% по промокоду «Яндекс», условия уточняйте.</p>
+            <div className="mt-6 grid gap-2 sm:grid-cols-2">
+              <button type="button" onClick={copy} className="flex h-14 items-center justify-center gap-2 rounded-full border-2 border-white/25 text-[16px] font-bold">{copied ? <><Check size={18} />Скопировано</> : 'Скопировать'}</button>
+              <a href="#book" data-svc={`${s.t} · ${lines.slice(1).join('; ')}`.slice(0, 160)} className="flex h-14 items-center justify-center gap-2 rounded-full bg-[#7a1f2b] text-[16px] font-bold text-white">Записаться с брифом <ArrowRight size={18} /></a>
             </div>
+            <p className="mt-3 text-[13px] text-white/45">Скопированный бриф можно вставить в комментарий DIKIDI или отправить в Telegram.</p>
           </div>
         </div>
       </div>
@@ -354,7 +375,7 @@ function Reviews() {
 const FAQ = [
   ['Как записаться к конкретному мастеру?', 'В DIKIDI выберите мастера и время сами. Или напишите в Telegram / позвоните — подберём окно.'],
   ['Как найти вход?', `${b.addr} — вход со двора. Если не нашли — позвоните, подскажем по телефону.`],
-  ['Не знаю, какую стрижку хочу', 'Это нормально. Мастер посмотрит на форму головы и волосы и предложит варианты. Можно заранее заглянуть в шпаргалку «Стрижка по форме головы».'],
+  ['Не знаю, какую стрижку хочу', 'Это нормально. Мастер посмотрит на форму головы и волосы и предложит варианты. Можно заранее собрать короткий бриф на этой странице.'],
   ['Стрижёте детей?', 'Да, есть детская стрижка. Если есть пример — принесите фото и обсудите с мастером до начала.'],
   ['Как работает скидка по промокоду «Яндекс»?', 'На карточке барбершопа указана скидка 10% по промокоду «Яндекс». Назовите его при записи — условия уточнит мастер.'],
   ['Как оплатить?', 'Способы оплаты лучше уточнить при записи.'],
@@ -498,18 +519,18 @@ function Contact() {
 
 function App() {
   useSmooth()
-  const [shape, setShape] = useState(0)
-  const [beard, setBeard] = useState(false)
-  const active = useSpy(['services', 'shape', 'bot', 'how', 'reviews', 'faq', 'book', 'contact'])
+  const [br, setBr] = useState({ top: 1, sides: 0, beard: false })
+  const set = v => setBr(p => ({ ...p, ...v }))
+  const active = useSpy(['services', 'brief', 'bot', 'how', 'reviews', 'faq', 'book', 'contact'])
   return (
     <MotionConfig reducedMotion="user">
       <div className={`relative overflow-x-clip ${SANS}`} style={{ background: BONE, color: INK }}>
         <Ribbon name={b.name} bg={INK} fg={BONE} />
         <Header active={active} />
         <main>
-          <Hero shape={shape} setShape={setShape} beard={beard} setBeard={setBeard} />
+          <Hero br={br} set={set} />
           <Services />
-          <ShapeGuide shape={shape} setShape={setShape} setBeard={setBeard} />
+          <Brief br={br} set={set} />
           <Master />
           <Bot />
           <How />

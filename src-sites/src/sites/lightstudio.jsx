@@ -102,7 +102,7 @@ function Hero() {
             <a href="#reviews" className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f1ea] px-3 py-1.5 text-[14px] font-bold text-[#0f0e10]"><Star size={14} fill="#e8a020" strokeWidth={0} />{b.rating} · {b.marks} оценки · {b.rev} отзывов</a>
           </div>
           <ShadowTitle az={az} el={el} color={color} />
-          <p className="mt-6 max-w-[500px] text-[18px] leading-[1.55]" style={{ color: MUTE }}>Почасовая аренда залов: Cyclorama, Light, Simple, Welcome-зона и киновечер. Бесплатная парковка, аренда фотоаппарата. {b.metro}.</p>
+          <p className="mt-6 hidden max-w-[500px] text-[18px] leading-[1.55] sm:block" style={{ color: MUTE }}>Почасовая аренда залов: Cyclorama, Light, Simple, Welcome-зона и киновечер. Бесплатная парковка, аренда фотоаппарата. {b.metro}.</p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a href="#book" className="inline-flex h-14 items-center gap-2 rounded-full bg-[#ffb547] px-7 text-[17px] font-bold text-[#0f0e10] shadow-[0_0_40px_-8px_rgba(255,181,71,.7)]">Забронировать зал <ArrowRight size={18} /></a>
             <a href={'tel:' + tel(b.phone)} className="inline-flex h-14 items-center gap-2 rounded-full border border-white/25 px-6 text-[17px] font-semibold hover:bg-white/10"><Phone size={18} />{b.phone}</a>
