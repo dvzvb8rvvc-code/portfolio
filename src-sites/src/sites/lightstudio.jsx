@@ -74,10 +74,10 @@ function ShadowTitle({ az, el, color }) {
   const blur = useTransform(sy, v => 4 + v * 0.4)
   const ts = useMotionTemplate`${sx}px ${sy}px ${blur}px rgba(0,0,0,.55), 0 0 60px ${color}33`
   return (
-    <motion.h1 style={{ textShadow: ts }} className={`${DISP} mt-5 text-[clamp(46px,7vw,108px)] font-semibold leading-[0.9] tracking-[-0.055em]`}>
-      <span className="block overflow-hidden pb-[0.05em]"><motion.span className="block" initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>Фотостудия</motion.span></span>
-      <span className="block overflow-hidden pb-[0.05em]"><motion.span className="block" initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}>с циклорамой</motion.span></span>
-      <span className="block overflow-hidden pb-[0.05em]"><motion.span className="block" style={{ color }} initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 0.9, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}>у Молодёжной</motion.span></span>
+    <motion.h1 style={{ textShadow: ts }} className={`${DISP} mt-5 text-[clamp(42px,6.2vw,88px)] font-semibold leading-[0.95] tracking-[-0.055em]`}>
+      {['Фотостудия', 'с циклорамой', 'у Молодёжной'].map((t, i) => (
+        <motion.span key={t} className="block whitespace-nowrap" style={i === 2 ? { color } : undefined} initial={{ opacity: 0, filter: 'blur(14px)', y: 18 }} animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }} transition={{ duration: 1.1, delay: 0.1 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}>{t}</motion.span>
+      ))}
     </motion.h1>
   )
 }
