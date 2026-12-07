@@ -48,7 +48,7 @@ function Strut({ sig, zeta, bump }) {
   })
 
   return (
-    <group ref={root} position={[0, mob ? -1.45 : -1.55, 0]} scale={mob ? 0.78 : 1}>
+    <group ref={root} position={[0, mob ? -1.25 : -1.3, 0]} scale={mob ? 0.72 : 0.85}>
       {/* lower: shock body + knuckle mount */}
       <mesh material={body} position={[0, -0.25, 0]}><cylinderGeometry args={[0.24, 0.24, 1.3, 32]} /></mesh>
       <mesh material={blue} position={[0, -0.95, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[0.16, 0.07, 12, 28]} /></mesh>
@@ -71,7 +71,7 @@ export default function StrutScene({ active = true, sig, zeta = 0.4, bump }) {
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 5, 4]} intensity={1.6} />
       <Strut sig={sig} zeta={zeta} bump={bump} />
-      <ContactShadows position={[0, -2.62, 0]} opacity={0.35} scale={5} blur={2.4} far={2.5} />
+      <ContactShadows position={[0, -2.25, 0]} opacity={0.35} scale={5} blur={2.4} far={2.5} />
       <Environment resolution={64}>
         <Lightformer form="rect" intensity={3} position={[0, 5, 2]} scale={[6, 1.5, 1]} color="#ffffff" />
         <Lightformer form="rect" intensity={1.5} position={[-4, 0, 2]} rotation-y={Math.PI / 2} scale={[1.2, 6, 1]} color="#ffffff" />

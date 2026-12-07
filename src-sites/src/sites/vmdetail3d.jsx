@@ -85,11 +85,11 @@ function Car({ sel, toggle, zones }) {
         <RoundedBox args={[0.08, 0.16, 0.36]} radius={0.04} smoothness={2} position={[1.64, 0.74, -0.5]} />
       </Zone>
       <mesh position={[-1.64, 0.74, 0]}><boxGeometry args={[0.04, 0.12, 1.2]} /><meshStandardMaterial color="#d0342c" roughness={0.3} /></mesh>
-      {lab('body', [0.6, 1.05, 0.82])}
-      {lab('arches', [-1.05, 0.95, 0.85])}
-      {lab('wheels', [1.05, 0.36, 1.05])}
+      {lab('body', [0.95, 0.72, 0.84])}
+      {lab('arches', [-1.6, 0.5, 0.85])}
+      {lab('wheels', [1.05, 0.05, 1.0])}
       {lab('lights', [1.85, 0.8, 0.5])}
-      {lab('salon', [-0.4, 1.25, 0.75])}
+      {lab('salon', [0.3, 1.25, 0.72])}
       {lab('paint', [-0.2, 1.75, 0])}
     </group>
   )

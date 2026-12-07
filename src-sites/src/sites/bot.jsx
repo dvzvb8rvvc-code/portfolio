@@ -98,7 +98,7 @@ function slotsLen(s, who, len) {
 }
 const fmtLen = m => (m % 60 ? String(m / 60).replace('.', ',') : m / 60) + ' ч'
 const span = b => b.len ? `${b.time}–${hm(mins(b.time) + b.len)}` : b.time
-function calendarRows(len = 0) {
+function calendarRows(len = 0, who = '') {
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d })
   const months = [...new Set(days.map(d => d.getMonth()))]
@@ -110,7 +110,7 @@ function calendarRows(len = 0) {
       const d = new Date(start); d.setDate(start.getDate() + w * 7 + i)
       const inRange = d >= days[0] && d <= days[6]
       if (!inRange) row.push({ t: ' ', label: true, blank: true })
-      else if (!slotsLen(iso(d), '', len).length) row.push({ t: '✕', label: true, dim: true })
+      else if (!slotsLen(iso(d), who, len).length) row.push({ t: '✕', label: true, dim: true })
       else row.push({ t: String(d.getDate()), cb: 'd:' + iso(d), today: iso(d) === iso(today) })
     }
     if (row.some(c => !c.blank)) rows.push(row)
@@ -498,7 +498,7 @@ function useBot() {
     const lines = s.items.map(it => `• ${it.n} — ${priceOf(it)}${it.dur ? ' · ' + it.dur : ''}`).join('\n')
     return say({ text: `**${s.cat}**\n${lines}${PET ? '\n\n💡 Цена зависит от породы — подтвердит мастер.' : ''}\n\n${STUDIO ? 'Какой зал бронируем?' : 'Какую услугу выбрать?'}`, kb: [...s.items.map((it, j) => [{ t: it.n, cb: `svc:${i}:${j}` }]), [{ t: '‹ Назад', cb: PET ? 'cats' : 'book' }]] })
   }
-  const askDate = (text = 'Выберите день — показываю ближайшую неделю. ✕ — нет свободного времени.') => say({ text: `🗓 ${text}`, kb: calendarRows(bk.current.len) })
+  const askDate = (text = 'Выберите день — показываю ближайшую неделю. ✕ — нет свободного времени.') => say({ text: `🗓 ${text}`, kb: calendarRows(bk.current.len, bk.current.master || '') })
   const svc = (i, j) => { bk.current.cat = i; bk.current.item = j; return setSvc(C.services[i].items[j].n) }
   const setSvc = name => { bk.current.svc = name; return next() }
   /* следующий незаполненный шаг записи — общий для всех ниш */

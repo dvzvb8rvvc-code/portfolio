@@ -52,9 +52,9 @@ function Surface({ onProgress, reset, interactive }) {
   const mob = size.width < 640
   const uni = useMemo(() => ({
     uT: { value: 0 }, uK: { value: KN.map(k => new THREE.Vector3(k[0], k[1], 1)) }, uP: { value: new THREE.Vector3() },
-    uBase: { value: new THREE.Color('#efd9cd') }, uHot: { value: new THREE.Color('#e3906f') }, uShade: { value: new THREE.Color('#b8968a') },
+    uBase: { value: new THREE.Color('#efd9cd') }, uHot: { value: new THREE.Color('#e79c7c') }, uShade: { value: new THREE.Color('#b8968a') },
   }), [])
-  const geo = useMemo(() => new THREE.PlaneGeometry(8, 5, mob ? 110 : 160, mob ? 70 : 100), [mob])
+  const geo = useMemo(() => new THREE.PlaneGeometry(12, 8, mob ? 130 : 190, mob ? 90 : 130), [mob])
   useEffect(() => { if (reset) heights.current = KN.map(() => 1) }, [reset])
 
   const knead = (lp, amt) => {

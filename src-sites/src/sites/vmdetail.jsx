@@ -58,7 +58,7 @@ function Logo() {
 }
 function Header({ active }) {
   return (
-    <header className="sticky top-0 z-50 border-b-2 border-[#111] bg-[#ecebe6]/92 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b-2 border-[#111] bg-[#ecebe6]/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-3 px-4 md:px-8">
         <a href="#top" aria-label="VM Detail — наверх"><Logo /></a>
         <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Разделы">
@@ -121,28 +121,28 @@ function Hero() {
   const box = useRef(null)
   const inView = useInView(box, { margin: '100px' })
   const [ready, setReady] = useState(false)
-  const [sel, setSel] = useState(['body', 'wheels'])
+  const [sel, setSel] = useState(['wheels'])
   const toggle = id => setSel(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id])
   useEffect(() => { const t = setTimeout(() => setReady(true), 150); return () => clearTimeout(t) }, [])
   return (
     <section id="top" className="px-4 pb-14 pt-8 md:px-8 md:pb-20 md:pt-10">
-      <div className="mx-auto grid max-w-[1320px] items-start gap-8 lg:grid-cols-[1fr_1.05fr]">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-1 items-start gap-8 lg:grid-cols-[1fr_1.05fr]">
         <div className="lg:pt-6">
-          <p className={`${MONO} text-[13px] font-bold uppercase tracking-[0.06em] text-[#111]/60`}>[ Автомойка · детейлинг · Партизанский р-н ]</p>
+          <p className={`${MONO} text-[13px] font-bold uppercase tracking-[0.06em] text-[#111]/60`}>[ Автомойка · детейлинг · {b.addr} ]</p>
           <h1 className={`${SANS} mt-5 text-[clamp(44px,6.4vw,96px)] font-extrabold leading-[0.92] tracking-[-0.045em]`}>
             <Gloss>Ручная мойка</Gloss>
             <Gloss delay={0.1}>и детейлинг</Gloss>
             <span className="block overflow-hidden"><motion.span className="inline-block text-[#ff5a1f]" initial={{ y: '105%' }} animate={{ y: 0 }} transition={{ duration: 0.9, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}>на Ванеева</motion.span></span>
           </h1>
-          <p className="mt-6 max-w-[520px] text-[18px] leading-[1.55] text-[#111]/75">Мойка кузова с сушкой и воском, уборка салона, полировка фар, химчистка кузова и твёрдый воск. {b.addr} — {b.stop}.</p>
-          <a href="#reviews" className={`${MONO} mt-6 inline-flex flex-wrap items-center gap-2 border-2 border-[#111] bg-white px-3 py-2 text-[14px] font-bold`}><Star size={15} fill={ORANGE} strokeWidth={0} />{b.rating} · {b.marks} оценок · {b.rev} отзыва · Яндекс</a>
+          <p className="mt-6 hidden max-w-[520px] text-[18px] leading-[1.55] text-[#111]/75 sm:block">Мойка кузова с сушкой и воском, уборка салона, полировка фар, химчистка кузова и твёрдый воск. {b.addr} — {b.stop}.</p>
+          <a href="#reviews" className={`${MONO} mt-6 inline-flex items-center gap-2 whitespace-nowrap border-2 border-[#111] bg-white px-3 py-2 text-[12.5px] font-bold sm:text-[14px]`}><Star size={15} fill={ORANGE} strokeWidth={0} />{b.rating} · {b.marks} оценок · {b.rev} отзыва · Яндекс</a>
           <div className="mt-7 flex flex-wrap gap-3">
             <a href="#book" className="inline-flex h-14 items-center gap-2 bg-[#ff5a1f] px-7 text-[17px] font-bold text-white shadow-[5px_5px_0_#111] transition-transform active:translate-x-[3px] active:translate-y-[3px] active:shadow-none">Записаться <ArrowRight size={18} /></a>
             <a href={'tel:' + tel(b.phone)} className="inline-flex h-14 items-center gap-2 border-2 border-[#111] bg-white px-6 text-[17px] font-bold hover:bg-[#111] hover:text-white"><Phone size={18} />{b.phone}</a>
           </div>
           <p className={`${MONO} mt-4 text-[13px] text-[#111]/60`}>до 21:00 · запись по телефону, Telegram, WhatsApp</p>
         </div>
-        <div id="plan" className="scroll-mt-20 border-2 border-[#111] bg-[#f3f2ee] shadow-[8px_8px_0_#111]">
+        <div id="plan" className="min-w-0 scroll-mt-20 border-2 border-[#111] bg-[#f3f2ee] shadow-[8px_8px_0_#111]">
           <div className={`${MONO} flex items-center justify-between border-b-2 border-[#111] px-4 py-2.5 text-[13px] font-bold uppercase`}>
             <span>Схема · что моем?</span><span className="text-[#ff5a1f]">{sel.length}/6</span>
           </div>
@@ -203,7 +203,7 @@ function Bonus() {
   const left = Math.max(0, 9 - n)
   return (
     <section id="bonus" className="scroll-mt-20 px-4 py-20 md:px-8 md:py-24">
-      <div className="mx-auto grid max-w-[1320px] items-center gap-8 lg:grid-cols-[1fr_1.1fr]">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-1 items-center gap-8 lg:grid-cols-[1fr_1.1fr]">
         <div>
           <p className={`${MONO} text-[13px] font-bold uppercase text-[#ff5a1f]`}>[ Полезное · бонус ]</p>
           <h2 className={`${SANS} mt-3 text-[clamp(38px,5vw,72px)] font-extrabold leading-[0.95] tracking-[-0.045em]`}>Каждая 10-я мойка — <span className="text-[#ff5a1f]">−50%</span></h2>
@@ -279,7 +279,7 @@ function Reviews() {
   ]
   return (
     <section id="reviews" className="scroll-mt-20 px-4 py-20 md:px-8 md:py-28">
-      <div className="mx-auto grid max-w-[1320px] gap-4 lg:grid-cols-[1fr_1.4fr]">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-1 gap-4 lg:grid-cols-[1fr_1.4fr]">
         <Reveal className="flex flex-col border-2 border-[#111] bg-[#ff5a1f] p-7 text-white shadow-[8px_8px_0_#111] md:p-9">
           <p className={`${MONO} text-[13px] font-bold uppercase`}>Яндекс Карты</p>
           <p className={`${SANS} mt-4 text-[clamp(110px,13vw,190px)] font-extrabold leading-[0.8] tracking-[-0.06em]`}>{b.rating}</p>
@@ -315,7 +315,7 @@ function Bot() {
   const inView = useInView(ref, { once: true, margin: '-20%' })
   return (
     <section ref={ref} id="bot" className="scroll-mt-20 px-4 pb-20 md:px-8 md:pb-28">
-      <div className="mx-auto grid max-w-[1320px] items-center gap-10 border-2 border-[#111] bg-white p-6 md:grid-cols-[1.1fr_1fr] md:p-12">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-1 items-center gap-10 border-2 border-[#111] bg-white p-6 md:grid-cols-[1.1fr_1fr] md:p-12">
         <div>
           <span className={`${MONO} inline-flex items-center gap-2 bg-[#111] px-3 py-1.5 text-[13px] font-bold uppercase text-white`}><TG width={15} height={15} />Telegram</span>
           <h2 className={`${SANS} mt-5 text-[clamp(34px,4.6vw,64px)] font-extrabold leading-[0.95] tracking-[-0.045em]`}>Запись через Telegram-бот</h2>
@@ -373,7 +373,7 @@ function Faq() {
   const [o, setO] = useState(0)
   return (
     <section id="faq" className="scroll-mt-20 px-4 pb-20 md:px-8 md:pb-28">
-      <div className="mx-auto grid max-w-[1320px] gap-8 lg:grid-cols-[400px_1fr]">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-1 gap-8 lg:grid-cols-[400px_1fr]">
         <div>
           <h2 className={`${SANS} text-[clamp(44px,5.6vw,80px)] font-extrabold leading-[0.92] tracking-[-0.05em]`}>Вопросы</h2>
           <p className="mt-4 text-[17px] text-[#111]/70">Не нашли ответ? <a className="font-bold text-[#ff5a1f]" href={'tel:' + tel(b.phone)}>{b.phone}</a></p>
@@ -407,7 +407,7 @@ function Book() {
   const chip = on => `min-h-[48px] border-2 px-4 text-[16px] font-bold transition-colors ${on ? 'border-[#111] bg-[#111] text-white' : 'border-[#111]/20 bg-white hover:border-[#111]'}`
   return (
     <section id="book" className="scroll-mt-20 px-4 pb-20 md:px-8 md:pb-28">
-      <div className="mx-auto grid max-w-[1320px] gap-5 lg:grid-cols-[1fr_1.2fr]">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-1 gap-5 lg:grid-cols-[1fr_1.2fr]">
         <div className="flex flex-col border-2 border-[#111] bg-[#111] p-7 text-white md:p-10">
           <p className={`${MONO} text-[13px] font-bold uppercase text-[#ff5a1f]`}>[ Запись ]</p>
           <h2 className={`${SANS} mt-3 text-[clamp(44px,6vw,92px)] font-extrabold leading-[0.9] tracking-[-0.05em]`}>Займите слот</h2>
@@ -469,7 +469,7 @@ function Book() {
 function Contact() {
   return (
     <section id="contact" className="scroll-mt-20 px-4 pb-20 md:px-8 md:pb-28">
-      <div className="mx-auto grid max-w-[1320px] gap-5 lg:grid-cols-[420px_1fr]">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-1 gap-5 lg:grid-cols-[420px_1fr]">
         <div className="border-2 border-[#111] bg-white p-7 md:p-9">
           <h2 className={`${SANS} text-[clamp(36px,3.8vw,56px)] font-extrabold tracking-[-0.045em]`}>Контакты</h2>
           <dl className="mt-7 space-y-5 text-[17px]">

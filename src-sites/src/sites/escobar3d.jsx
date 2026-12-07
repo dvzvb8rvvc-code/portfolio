@@ -51,7 +51,7 @@ function Bust({ shape, vol, side, beard }) {
   const hairMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1d1714', roughness: 0.95 }), [])
   const { head, hair, bear } = useMemo(() => {
     const h = new THREE.SphereGeometry(1, 48, 40); h.rotateY(-Math.PI / 2)
-    const hr = new THREE.SphereGeometry(1.075, 48, 20, 0, Math.PI * 2, 0, 1.18); hr.rotateY(-Math.PI / 2); hr.rotateX(-0.42)
+    const hr = new THREE.SphereGeometry(1.075, 48, 20, 0, Math.PI * 2, 0, 1.18); hr.rotateY(-Math.PI / 2); hr.rotateX(-0.22)
     const bd = new THREE.SphereGeometry(1.05, 40, 16, 0.32, 2.5, 1.95, 0.95)
     return { head: morphGeo(h), hair: morphGeo(hr), bear: morphGeo(bd) }
   }, [])
@@ -92,7 +92,7 @@ function Bust({ shape, vol, side, beard }) {
   })
 
   return (
-    <group ref={root} scale={mob ? 0.8 : 0.92} position={[0, mob ? 0.25 : 0.3, 0]}>
+    <group ref={root} scale={mob ? 0.82 : 0.9} position={[0, mob ? 0.3 : 0.4, 0]}>
       <primitive object={meshes[0]} />
       <group ref={hairWrap}><primitive object={meshes[1]} /></group>
       <group ref={beardWrap}><primitive object={meshes[2]} /></group>
@@ -108,12 +108,12 @@ function Bust({ shape, vol, side, beard }) {
 
 export default function BustScene({ active = true, shape = 0, vol = 0.5, side = 1, beard = false }) {
   return (
-    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 0.1, 6.4], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'pan-y' }}>
+    <Canvas frameloop={active ? 'always' : 'never'} dpr={[1, 1.6]} camera={{ position: [0, 0.2, 7.8], fov: 34 }} gl={{ antialias: true, alpha: true }} style={{ touchAction: 'pan-y' }}>
       <ambientLight intensity={0.45} />
       <directionalLight position={[3, 4, 4]} intensity={2.3} color="#fff3e2" />
       <directionalLight position={[-4, 1, -2]} intensity={1.1} color="#e9b49a" />
       <Bust shape={shape} vol={vol} side={side} beard={beard} />
-      <ContactShadows position={[0, -1.66, 0]} opacity={0.35} scale={6} blur={2.6} far={2} color="#2a1410" />
+      <ContactShadows position={[0, -1.5, 0]} opacity={0.35} scale={6} blur={2.6} far={2} color="#2a1410" />
       <Environment resolution={64}>
         <Lightformer form="rect" intensity={2.2} position={[0, 5, 3]} scale={[8, 2, 1]} color="#fff6ea" />
         <Lightformer form="rect" intensity={1} position={[5, 1, 0]} rotation-y={-Math.PI / 2} scale={[5, 3, 1]} color="#ffd9c2" />
